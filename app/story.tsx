@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import type { Anchor, NightScene } from "./scene";
+import type { Anchor, IslandScene } from "./scene";
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
@@ -13,8 +13,8 @@ export default function Story() {
   useEffect(() => {
     let stop = () => {};
     let cancelled = false;
-    import("./scene").then(({ createNightScene }) => {
-      if (!cancelled) stop = start(createNightScene);
+    import("./scene").then(({ createIslandScene }) => {
+      if (!cancelled) stop = start(createIslandScene);
     });
     return () => {
       cancelled = true;
@@ -27,14 +27,15 @@ export default function Story() {
 /**
  * One rAF loop drives every beat from a smoothed scroll progress `sp` (0..1 over #story):
  * hero 0-0.1, camera fly-in 0.05-0.7, vision 0.16-0.42, accounting 0.45-0.68, station 0.72-0.92.
+ * The first frame adds `ready` to #story; CSS holds the canvas and HUD invisible until then, so nothing shows unplaced.
  */
-function start(create: (c: HTMLCanvasElement) => NightScene) {
+function start(create: (c: HTMLCanvasElement) => IslandScene) {
   const q = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
   const qa = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s));
 
   const story = q("#story");
   const canvas = q<HTMLCanvasElement>("#cv");
-  let scene: NightScene | null = null;
+  let scene: IslandScene | null = null;
   try {
     scene = create(canvas);
   } catch {
@@ -46,8 +47,6 @@ function start(create: (c: HTMLCanvasElement) => NightScene) {
   const sky = q(".sky");
   const L = [0, 1, 2, 3, 4].map((i) => q(`.L${i}`));
   const heroCopy = q(".hero-copy");
-  const h1 = q(".hero-copy h1");
-  const line = q(".hero-copy .line > span");
   const hud = q(".hud");
   const caption = q(".caption");
   const hint = q(".hint");
@@ -68,28 +67,7 @@ function start(create: (c: HTMLCanvasElement) => NightScene) {
   const sol = q("#sol");
   const stats = qa(".stats b");
 
-  const layoutHero = () => {
-    h1.style.fontSize = "";
-    heroCopy.style.top = "";
-    if (!scene || innerWidth < 821) return;
-    const W = innerWidth;
-    let fs = Math.min(96, W * 0.068);
-    h1.style.fontSize = `${fs}px`;
-    const lineW = line.offsetWidth;
-    if (lineW > W * 0.86) {
-      fs *= (W * 0.86) / lineW;
-      h1.style.fontSize = `${fs}px`;
-    }
-    const top = scene.heroLineY() - heroCopy.offsetHeight;
-    heroCopy.style.top = `${Math.max(84, top)}px`;
-  };
-
-  const onResize = () => {
-    scene?.resize();
-    layoutHero();
-  };
-  onResize();
-  document.fonts?.ready.then(layoutHero);
+  const onResize = () => scene?.resize();
 
   let mx = 0;
   let my = 0;
@@ -155,7 +133,7 @@ function start(create: (c: HTMLCanvasElement) => NightScene) {
   const frame = (now: number) => {
     const dt = Math.min(64, now - last);
     last = now;
-    const W = innerWidth;
+    const W = document.documentElement.clientWidth;
     const H = innerHeight;
     const r = story.getBoundingClientRect();
     const p = clamp(-r.top / (story.offsetHeight - H));
@@ -242,6 +220,7 @@ function start(create: (c: HTMLCanvasElement) => NightScene) {
     });
 
     prog.style.transform = `scaleX(${sp})`;
+    story.classList.add("ready");
 
     const solTop = sol.getBoundingClientRect().top;
     nav.classList.toggle("on-day", solTop < 64);

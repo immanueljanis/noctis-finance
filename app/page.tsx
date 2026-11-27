@@ -6,7 +6,7 @@ function Logo() {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true">
       <circle cx="16" cy="16" r="14" fill="currentColor" />
-      <path d={CRESCENT} fill="var(--lume)" transform="translate(-1.5 0)" />
+      <path d={CRESCENT} fill="var(--gold)" transform="translate(-1.5 0)" />
     </svg>
   );
 }
@@ -18,33 +18,6 @@ function Words({ text }: { text: string }) {
       {w}{" "}
     </span>
   ));
-}
-
-/** Deterministic star field (Park-Miller PRNG), built once at module load and rendered on the server. */
-const STARS = (() => {
-  let seed = 7;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  return Array.from({ length: 170 }, () => ({
-    x: rand() * 1600,
-    y: rand() * 900 * 0.78,
-    r: rand() < 0.08 ? 1.5 : 0.5 + rand() * 0.6,
-    o: 0.25 + rand() * 0.7,
-    tw: rand() < 0.12,
-  }));
-})();
-
-function Stars() {
-  const stars = STARS;
-  return (
-    <svg className="stars" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {stars.map((s, i) => (
-        <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(2)} opacity={s.o.toFixed(2)} className={s.tw ? "tw" : undefined} />
-      ))}
-    </svg>
-  );
 }
 
 const HOTSPOTS = [
@@ -144,7 +117,6 @@ export default function Home() {
         <section id="story" aria-label="How Noctis works">
           <div className="stage">
             <div className="sky" aria-hidden="true">
-              <Stars />
               <div className="moon" />
             </div>
 
@@ -153,7 +125,9 @@ export default function Home() {
                 <span className="chip">Private BNPL · ME Network</span>
                 <h1>
                   <span className="line">
-                    <span>Pay Later, Privately</span>
+                    <span>
+                      Pay Later, <em>Privately</em>
+                    </span>
                   </span>
                 </h1>
               </div>
@@ -284,7 +258,7 @@ export default function Home() {
                 </div>
                 <div className="ov" />
                 <div className="top">
-                  <span className="mono">{c.tag}</span>
+                  <span className="caps">{c.tag}</span>
                   <i aria-hidden="true">→</i>
                 </div>
                 <div className="bot">
@@ -319,7 +293,7 @@ export default function Home() {
               <Logo />
               Noctis Finance
             </span>
-            <span className="mono">Private BNPL on ME Network · Built for Meta Earth HARBOR 2026</span>
+            <span className="caps">Private BNPL on ME Network · Built for Meta Earth HARBOR 2026</span>
           </footer>
         </section>
       </main>

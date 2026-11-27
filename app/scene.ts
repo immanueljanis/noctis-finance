@@ -1,23 +1,22 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-export type Anchor = "hud" | "crown" | "kyc" | "proof" | "gas" | "nullifier";
-export type ScreenPoint = { x: number; y: number; front: boolean };
+export type Anchor = "hud" | "kyc" | "proof" | "gas" | "nullifier";
+export type ScreenPoint = { x: number; y: number };
 
-export interface NightScene {
+export interface IslandScene {
   /** Moves the camera along the fly-in path (vp 0..1), animates the props and renders one frame. */
   update(vp: number, sx: number, sy: number, t: number): void;
   /** Screen position (CSS px) of a named point in the world, for DOM labels that sit on the scene. */
   project(anchor: Anchor): ScreenPoint;
-  /** Screen y just above the monolith's beacon from the opening camera; the hero headline rests on it. */
-  heroLineY(): number;
   resize(): void;
   dispose(): void;
 }
 
-const LUME = new THREE.Color("#e9f27c");
+const GOLD = new THREE.Color("#d9a940");
+const INLAY = new THREE.Color("#a87a26");
 const CRESCENT = "M20 9.2A7.5 7.5 0 1 0 20 22.8A9 9 0 0 1 20 9.2Z";
-const MONOLITH = new THREE.Vector3(0.7, 0, -1.4);
+const OBELISK = new THREE.Vector3(0.7, 0, -1.4);
 
 const CAMERA_PATH = [
   [0, 2.8, 17],
@@ -54,16 +53,18 @@ function bumps(x: number, y: number, z: number, s: number) {
 }
 
 /**
- * A floating rock: an icosphere with a flattened top plateau and a tapered, rugged underside.
- * Vertex colours shade the plateau slate-blue and darken the underside with depth.
+ * A floating rock: an icosphere with a flattened travertine plateau and a tapered, rugged underside.
+ * Each face gets one colour (the geometry is non-indexed, three vertices per face), so the plateau rim stays a crisp edge
+ * instead of a blended band; the underside reads as ochre and umber strata, darker with depth.
  */
 function rockGeometry(seed: number, detail: number) {
   const g = new THREE.IcosahedronGeometry(1, detail);
   const p = g.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(p.count * 3);
-  const top = new THREE.Color("#33406a");
-  const side = new THREE.Color("#2a2f4c");
-  const deep = new THREE.Color("#14172a");
+  const onTop = new Uint8Array(p.count);
+  const top = new THREE.Color("#ddd2bb");
+  const side = new THREE.Color("#c99a62");
+  const deep = new THREE.Color("#7a5238");
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i);
@@ -88,26 +89,33 @@ function rockGeometry(seed: number, detail: number) {
       y += n * 0.12;
     }
     p.setXYZ(i, x, y, z);
-    if (plateau) c.copy(top);
-    else c.copy(side).lerp(deep, Math.min(1, Math.max(0, -y / 2.6)));
-    const j = 0.92 + ((Math.sin(x * 91.7 + z * 47.3 + seed) + 1) / 2) * 0.16;
-    colors.set([c.r * j, c.g * j, c.b * j], i * 3);
+    onTop[i] = plateau ? 1 : 0;
+  }
+  for (let f = 0; f < p.count; f += 3) {
+    const x = (p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3;
+    const y = (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3;
+    const z = (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3;
+    if (onTop[f] & onTop[f + 1] & onTop[f + 2]) c.copy(top);
+    else c.copy(side).lerp(deep, Math.min(1, Math.max(0, -y / 2.4))).multiplyScalar(0.9 + 0.12 * Math.sin(y * 13 + seed));
+    const j = 0.93 + ((Math.sin(x * 91.7 + z * 47.3 + seed) + 1) / 2) * 0.14;
+    for (let k = 0; k < 3; k++) colors.set([c.r * j, c.g * j, c.b * j], (f + k) * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   g.computeVertexNormals();
   return g;
 }
 
-function coinTexture(tint: string) {
+/** A struck coin face: metal gradient, two rims and the Noctis crescent, so gold reads as a florin. */
+function coinTexture(light: string, dark: string) {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 256;
   const g = cv.getContext("2d")!;
   const grd = g.createRadialGradient(96, 88, 8, 128, 128, 150);
-  grd.addColorStop(0, "#ffffff");
-  grd.addColorStop(1, tint);
+  grd.addColorStop(0, light);
+  grd.addColorStop(1, dark);
   g.fillStyle = grd;
   g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(12,16,34,.32)";
+  g.strokeStyle = "rgba(70,46,12,.35)";
   g.lineWidth = 7;
   g.beginPath();
   g.arc(128, 128, 112, 0, Math.PI * 2);
@@ -120,7 +128,7 @@ function coinTexture(tint: string) {
   g.translate(128, 128);
   g.scale(5, 5);
   g.translate(-14.5, -16);
-  g.fillStyle = "rgba(12,16,34,.5)";
+  g.fillStyle = "rgba(70,46,12,.45)";
   g.fill(new Path2D(CRESCENT));
   g.restore();
   const tex = new THREE.CanvasTexture(cv);
@@ -142,27 +150,54 @@ function glowTexture() {
   return new THREE.CanvasTexture(cv);
 }
 
+/** A fresco cumulus: soft white puffs over a cooler shadow layer offset downward, which gives the cloud a lit top and a shaded belly. */
+function cloudTexture(seed: number) {
+  const cv = document.createElement("canvas");
+  cv.width = 512;
+  cv.height = 256;
+  const g = cv.getContext("2d")!;
+  const r = rng(seed);
+  const puffs = Array.from({ length: 16 }, () => {
+    const x = 100 + r() * 312;
+    const y = 160 - Math.sin(((x - 100) / 312) * Math.PI) * (20 + r() * 36);
+    return [x, y, 34 + r() * 40] as const;
+  });
+  const puff = (x: number, y: number, rad: number, rgb: string, a: number) => {
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, `rgba(${rgb},${a})`);
+    grd.addColorStop(0.55, `rgba(${rgb},${a * 0.7})`);
+    grd.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grd;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  };
+  for (const [x, y, rad] of puffs) puff(x, y + 16, rad * 1.05, "188,198,218", 0.5);
+  for (const [x, y, rad] of puffs) puff(x, y, rad, "255,252,244", 0.8);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 type Floater = { obj: THREE.Object3D; base: THREE.Vector3; ph: number; amp: number; spin: number; tilt: number };
 
-export function createNightScene(canvas: HTMLCanvasElement): NightScene {
+export function createIslandScene(canvas: HTMLCanvasElement): IslandScene {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setClearColor(0x000000, 0);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog("#1c2250", 18, 58);
+  scene.fog = new THREE.Fog("#bccfe4", 20, 72);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-  scene.add(new THREE.HemisphereLight("#5a67c0", "#1a1d3c", 1.5));
-  const moon = new THREE.DirectionalLight("#e4eaff", 3);
-  moon.position.set(9, 10, -5);
-  scene.add(moon);
-  const fill = new THREE.DirectionalLight("#7f8be6", 1.1);
-  fill.position.set(-5, -2, 12);
+  scene.add(new THREE.HemisphereLight("#d4e3f6", "#a5795a", 1.9));
+  const sun = new THREE.DirectionalLight("#fff0d4", 3);
+  sun.position.set(-7, 11, 6);
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight("#b4c9ec", 0.8);
+  fill.position.set(6, -3, 10);
   scene.add(fill);
 
   const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 });
@@ -179,61 +214,72 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
     return ray.intersectObject(island)[0]?.point.y ?? 0;
   };
 
-  const lume = (opacity = 1) =>
-    new THREE.MeshBasicMaterial({ color: LUME, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  const marble = new THREE.MeshStandardMaterial({ color: "#f2ede4", roughness: 0.4, metalness: 0, flatShading: true, envMap: env, envMapIntensity: 0.45 });
+  const goldMetal = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.27, envMap: env, envMapIntensity: 1.25 });
 
-  const mono = new THREE.Group();
-  const mBase = groundY(MONOLITH.x, MONOLITH.z);
-  mono.position.set(MONOLITH.x, mBase, MONOLITH.z);
-  const obsidian = new THREE.MeshStandardMaterial({ color: "#0b0d1a", metalness: 0.75, roughness: 0.2, envMap: env, envMapIntensity: 0.9 });
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.9, 0.36), obsidian);
-  slab.position.y = 0.95;
-  mono.add(slab);
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.55, 0.01), lume(0.95));
-  strip.position.set(0, 0.95, 0.186);
-  mono.add(strip);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), lume());
-  beacon.position.y = 2.08;
-  mono.add(beacon);
+  const obelisk = new THREE.Group();
+  const oBase = groundY(OBELISK.x, OBELISK.z);
+  obelisk.position.set(OBELISK.x, oBase, OBELISK.z);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.14, 0.64), marble);
+  plinth.position.y = 0.07;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.035, 0.4), goldMetal);
+  band.position.y = 0.16;
+  const shaftGeo = new THREE.CylinderGeometry(0.17, 0.26, 1.72, 4, 1);
+  shaftGeo.rotateY(Math.PI / 4);
+  const shaft = new THREE.Mesh(shaftGeo, marble);
+  shaft.position.y = 1.0;
+  const capGeo = new THREE.ConeGeometry(0.17, 0.2, 4);
+  capGeo.rotateY(Math.PI / 4);
+  const cap = new THREE.Mesh(capGeo, goldMetal);
+  cap.position.y = 1.96;
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 24, 16), goldMetal);
+  orb.position.y = 2.12;
+  obelisk.add(plinth, band, shaft, cap, orb);
   const glowTex = glowTexture();
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: LUME, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  glow.position.y = 2.08;
-  glow.scale.setScalar(1.1);
-  mono.add(glow);
-  const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.011, 8, 160), lume(0.85));
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: glowTex, color: "#ffd889", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75 }),
+  );
+  glow.position.y = 2.12;
+  glow.scale.setScalar(0.9);
+  obelisk.add(glow);
+  const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.013, 10, 160), goldMetal);
   halo1.position.y = 1.25;
-  const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.007, 8, 160), lume(0.4));
+  const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.009, 10, 160), goldMetal);
   halo2.position.y = 1.15;
-  mono.add(halo1, halo2);
-  const lamp = new THREE.PointLight(LUME, 7, 7, 2);
-  lamp.position.y = 2.1;
-  mono.add(lamp);
-  scene.add(mono);
+  obelisk.add(halo1, halo2);
+  const lamp = new THREE.PointLight("#ffd27a", 2.4, 6, 2);
+  lamp.position.y = 2.15;
+  obelisk.add(lamp);
+  scene.add(obelisk);
 
   const rings: THREE.Mesh[] = [];
   for (const [r, o] of [
-    [1.6, 0.5],
-    [2.4, 0.3],
-    [3.3, 0.18],
+    [1.6, 0.75],
+    [2.4, 0.5],
+    [3.3, 0.32],
   ] as const) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.012, r + 0.012, 180), lume(o));
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(r - 0.014, r + 0.014, 180),
+      new THREE.MeshBasicMaterial({ color: INLAY, transparent: true, opacity: o, depthWrite: false }),
+    );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(MONOLITH.x, mBase + 0.14, MONOLITH.z);
+    ring.position.set(OBELISK.x, oBase + 0.14, OBELISK.z);
     ring.userData.o = o;
     scene.add(ring);
     rings.push(ring);
   }
 
-  const silver = coinTexture("#9ea4bf");
-  const gold = coinTexture("#c9cf6a");
-  const edgeMat = new THREE.MeshStandardMaterial({ color: "#c7cbe0", metalness: 0.9, roughness: 0.3, envMap: env });
-  const faceMat = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, metalness: 0.85, roughness: 0.32, envMap: env, envMapIntensity: 1.1 });
-  const silverFace = faceMat(silver);
-  const goldFace = faceMat(gold);
+  const florin = coinTexture("#fff3c8", "#c48f2c");
+  const grosso = coinTexture("#ffffff", "#b3b8c0");
+  const goldEdge = new THREE.MeshStandardMaterial({ color: "#d6a443", metalness: 0.9, roughness: 0.3, envMap: env });
+  const silverEdge = new THREE.MeshStandardMaterial({ color: "#d3d7de", metalness: 0.9, roughness: 0.3, envMap: env });
+  const faceMat = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, metalness: 0.6, roughness: 0.34, envMap: env, envMapIntensity: 1 });
+  const goldFace = faceMat(florin);
+  const silverFace = faceMat(grosso);
   const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.07, 64);
   coinGeo.rotateX(Math.PI / 2);
   const flatCoinGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 40);
-  const coin = (face: THREE.Material) => new THREE.Mesh(coinGeo, [edgeMat, face, face]);
+  const coin = (g: boolean) => new THREE.Mesh(coinGeo, g ? [goldEdge, goldFace, goldFace] : [silverEdge, silverFace, silverFace]);
 
   const floaters: Floater[] = [];
   const float = (obj: THREE.Object3D, base: THREE.Vector3, amp: number, spin: number, tilt: number, ph: number) => {
@@ -245,22 +291,22 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
 
   const rand = rng(42);
   const coinSpots: [number, number, number, number, boolean][] = [
-    [-6.8, 2.6, -2, 0.95, false],
+    [-6.8, 2.6, -2, 0.95, true],
     [7.0, 1.0, -1, 1.1, true],
     [-6.4, 0.0, 2.5, 0.6, false],
-    [5.6, 4.3, -4, 0.6, false],
+    [5.6, 4.3, -4, 0.6, true],
     [-10.5, 1.2, -9, 0.8, true],
     [10.5, -1.5, -8, 0.9, false],
-    [2.8, 6.0, -11, 0.55, false],
-    [-3.6, 2.6, 9.5, 0.42, false],
-    [3.4, 2.2, 10.5, 0.4, true],
+    [2.8, 6.0, -11, 0.55, true],
+    [-3.6, 2.6, 9.5, 0.42, true],
+    [3.4, 2.2, 10.5, 0.4, false],
   ];
   for (const [x, y, z, s, g] of coinSpots) {
-    const m = coin(g ? goldFace : silverFace);
+    const m = coin(g);
     m.scale.setScalar(s);
     float(m, new THREE.Vector3(x, y, z), 0.18, 0.25 + rand() * 0.3, (rand() - 0.5) * 0.9, rand() * 6.28);
   }
-  const gasCoin = coin(goldFace);
+  const gasCoin = coin(true);
   gasCoin.scale.setScalar(0.32);
   float(gasCoin, new THREE.Vector3(2.3, 1.7, -2.6), 0.08, 0.5, 0.2, 1.2);
 
@@ -273,7 +319,7 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
   ]) {
     const y0 = groundY(x, z);
     for (let i = 0; i < h; i++) {
-      const c = new THREE.Mesh(flatCoinGeo, [edgeMat, i === h - 1 ? goldFace : silverFace, silverFace]);
+      const c = new THREE.Mesh(flatCoinGeo, [goldEdge, goldFace, goldFace]);
       c.position.set(x + (rand() - 0.5) * 0.04, y0 + 0.025 + i * 0.052, z + (rand() - 0.5) * 0.04);
       c.rotation.y = rand() * 6.28;
       scene.add(c);
@@ -296,7 +342,25 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
     float(r, new THREE.Vector3(x, y, z), 0.12 * s, 0.03, 0, rand() * 6.28);
   });
 
-  const moteCount = 260;
+  const cloudTex = [cloudTexture(3), cloudTexture(11), cloudTexture(29)];
+  const cloudSpots: [number, number, number, number][] = [
+    [-7.5, -3.0, 3.5, 9],
+    [7.0, -3.6, 2.5, 10],
+    [0.5, -7.6, 5, 13],
+    [-11, -1.6, -8, 9],
+    [12, -2.0, -11, 10],
+    [-3, -7, -12, 14],
+    [-21, -4, -30, 18],
+    [23, -5, -34, 19],
+    [3, -10, -24, 22],
+  ];
+  cloudSpots.forEach(([x, y, z, s], i) => {
+    const cloud = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 3], transparent: true, depthWrite: false, opacity: 0.96 }));
+    cloud.scale.set(s, s * 0.5, 1);
+    float(cloud, new THREE.Vector3(x, y, z), 0.01 * s, 0, 0, rand() * 6.28);
+  });
+
+  const moteCount = 220;
   const motes = new Float32Array(moteCount * 3);
   for (let i = 0; i < moteCount; i++) {
     const a = rand() * Math.PI * 2;
@@ -307,25 +371,21 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
   moteGeo.setAttribute("position", new THREE.BufferAttribute(motes, 3));
   const moteField = new THREE.Points(
     moteGeo,
-    new THREE.PointsMaterial({ size: 0.07, map: glowTex, color: LUME, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.PointsMaterial({ size: 0.06, map: glowTex, color: GOLD, transparent: true, opacity: 0.85, depthWrite: false }),
   );
   scene.add(moteField);
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 220);
-  const heroCam = camera.clone();
   const posCurve = new THREE.CatmullRomCurve3(CAMERA_PATH.map((v) => new THREE.Vector3(...v)), false, "centripetal");
   const tgtCurve = new THREE.CatmullRomCurve3(TARGET_PATH.map((v) => new THREE.Vector3(...v)), false, "centripetal");
-  heroCam.position.copy(posCurve.getPoint(0));
-  heroCam.lookAt(tgtCurve.getPoint(0));
 
   scene.updateMatrixWorld();
   const anchors: Record<Anchor, THREE.Object3D | THREE.Vector3> = {
     hud: new THREE.Vector3(1.6, -1.6, 3.6),
-    crown: beacon.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.5, 0)),
     kyc: new THREE.Vector3(2.1, groundY(2.1, -0.6) + 0.34, -0.6),
-    proof: beacon,
+    proof: orb,
     gas: gasCoin,
-    nullifier: new THREE.Vector3(MONOLITH.x - 1.1, mBase + 0.14, MONOLITH.z + 1.15),
+    nullifier: new THREE.Vector3(OBELISK.x - 1.1, oBase + 0.14, OBELISK.z + 1.15),
   };
 
   const tmp = new THREE.Vector3();
@@ -333,26 +393,15 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
   let W = 1;
   let H = 1;
 
-  const toScreen = (cam: THREE.Camera, a: THREE.Object3D | THREE.Vector3): ScreenPoint => {
-    if (a instanceof THREE.Object3D) a.getWorldPosition(tmp);
-    else tmp.copy(a);
-    tmp.project(cam);
-    return { x: ((tmp.x + 1) / 2) * W, y: ((1 - tmp.y) / 2) * H, front: tmp.z < 1 };
-  };
-
   const resize = () => {
     W = canvas.clientWidth || innerWidth;
     H = canvas.clientHeight || innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.setSize(W, H, false);
     const aspect = W / H;
-    const fov = aspect >= 1.25 ? 35 : Math.min(64, (35 * 1.25) / aspect);
-    for (const cam of [camera, heroCam]) {
-      cam.aspect = aspect;
-      cam.fov = fov;
-      cam.updateProjectionMatrix();
-    }
-    heroCam.updateMatrixWorld();
+    camera.aspect = aspect;
+    camera.fov = aspect >= 1.25 ? 35 : Math.min(64, (35 * 1.25) / aspect);
+    camera.updateProjectionMatrix();
   };
   resize();
 
@@ -371,16 +420,21 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
       }
       halo1.rotation.set(Math.PI / 2 + Math.sin(t * 0.4) * 0.25, t * 0.3, 0);
       halo2.rotation.set(Math.PI / 2 + Math.cos(t * 0.3) * 0.35, -t * 0.22, 0.3);
-      glow.scale.setScalar(1 + Math.sin(t * 2.2) * 0.12);
+      glow.scale.setScalar(0.9 + Math.sin(t * 2.2) * 0.1);
       for (const [i, r] of rings.entries()) {
-        (r.material as THREE.MeshBasicMaterial).opacity = r.userData.o * (0.75 + 0.25 * Math.sin(t * 1.4 - i));
+        (r.material as THREE.MeshBasicMaterial).opacity = r.userData.o * (0.8 + 0.2 * Math.sin(t * 1.4 - i));
       }
       moteField.rotation.y = t * 0.02;
 
       renderer.render(scene, camera);
     },
-    project: (a) => toScreen(camera, anchors[a]),
-    heroLineY: () => toScreen(heroCam, anchors.crown).y,
+    project(a) {
+      const at = anchors[a];
+      if (at instanceof THREE.Object3D) at.getWorldPosition(tmp);
+      else tmp.copy(at);
+      tmp.project(camera);
+      return { x: ((tmp.x + 1) / 2) * W, y: ((1 - tmp.y) / 2) * H };
+    },
     resize,
     dispose() {
       scene.traverse((o) => {
@@ -389,7 +443,7 @@ export function createNightScene(canvas: HTMLCanvasElement): NightScene {
           for (const m of [o.material].flat()) m.dispose();
         }
       });
-      for (const tex of [silver, gold, glowTex, env]) tex.dispose();
+      for (const tex of [florin, grosso, glowTex, env, ...cloudTex]) tex.dispose();
       pmrem.dispose();
       renderer.dispose();
     },

@@ -14,5 +14,5 @@ pnpm dev
 ## How the landing works
 
 - `app/page.tsx`: static markup and copy.
-- `app/scene.ts`: the three.js night scene (floating island, monolith, coins), built in code with no external assets.
+- `app/scene.ts`: the three.js scene (floating travertine island, marble obelisk, gold florins, clouds), built in code with no external assets.
 - `app/story.tsx`: one `requestAnimationFrame` loop that maps scroll progress to the camera fly-in and every text beat.
