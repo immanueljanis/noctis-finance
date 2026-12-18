@@ -1,0 +1,11 @@
+**/node_modules
+.next
+.env*
+.secrets
+.impeccable
+artifacts
+contracts
+app
+public
+scripts
+*.tsbuildinfo
