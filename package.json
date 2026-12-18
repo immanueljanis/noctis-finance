@@ -2,13 +2,29 @@
   "name": "noctis-finance",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check": "pnpm run check:contracts && pnpm run check:relayer && tsc --noEmit",
+    "check:contracts": "cd contracts && cargo +1.81.0 test --locked",
+    "check:relayer": "pnpm --filter noctis-relayer typecheck && pnpm --filter noctis-relayer test",
+    "build:wasm": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-wasm.ps1",
+    "e2e": "node scripts/e2e.ts"
   },
   "dependencies": {
+    "@cosmjs/amino": "0.32.4",
+    "@cosmjs/cosmwasm-stargate": "0.32.4",
+    "@cosmjs/crypto": "0.32.4",
+    "@cosmjs/encoding": "0.32.4",
+    "@cosmjs/proto-signing": "0.32.4",
+    "@cosmjs/stargate": "0.32.4",
+    "@semaphore-protocol/group": "4.14.5",
+    "@semaphore-protocol/identity": "4.14.5",
+    "@semaphore-protocol/proof": "4.14.5",
+    "cosmjs-types": "0.9.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -19,10 +35,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "binaryen": "123.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "typescript": "^5"
   },
   "packageManager": "pnpm@11.3.0"
 }
-

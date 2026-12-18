@@ -1,3 +1,7 @@
+packages:
+  - relayer
+
 allowBuilds:
+  protobufjs: false
   sharp: false
   unrs-resolver: false
