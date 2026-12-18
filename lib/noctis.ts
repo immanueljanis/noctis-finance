@@ -1,0 +1,62 @@
+import type { StdSignDoc } from "@cosmjs/amino";
+import { sha256 } from "@cosmjs/crypto";
+import { fromBase64, toBase64, toHex, toUtf8 } from "@cosmjs/encoding";
+
+/** The fixed text the ME ID wallet signs with Keplr `signArbitrary` to derive one Noctis identity. */
+export const IDENTITY_TEXT = "Noctis identity v1";
+export const ACCOUNT_SCOPE_TEXT = "noctis-account-v1";
+export const TUSDT = 1_000_000n;
+export const NOTE_DENOMS = [TUSDT, 10n * TUSDT, 100n * TUSDT] as const;
+
+/** Scope text of the note tree for one denomination, e.g. "noctis-note-10". */
+export const noteScopeText = (denom: bigint): string => `noctis-note-${denom / TUSDT}`;
+
+/** `uint256(sha256(utf8(text)))`, the contract's encoding of a proof message or scope. */
+export function textToUint256(text: string): bigint {
+  return BigInt("0x" + toHex(sha256(toUtf8(text))));
+}
+
+/** Private keys that come from one arbitrary-message signature of `IDENTITY_TEXT`. The same wallet always gets the same keys. */
+export interface DerivedKeys {
+  semaphoreKey: Uint8Array;
+  accountKey: Uint8Array;
+}
+
+/** `seed = sha256(signature)`; each key is `sha256(label || seed)`. */
+export function deriveKeys(signatureBase64: string): DerivedKeys {
+  const seed = sha256(fromBase64(signatureBase64));
+  const derive = (label: string) => sha256(new Uint8Array([...toUtf8(label), ...seed]));
+  return { semaphoreKey: derive("semaphore"), accountKey: derive("account") };
+}
+
+/** The amino sign doc that Keplr `signArbitrary` signs for arbitrary data. Scripts use it to act like Keplr. */
+export function adr36SignDoc(signer: string, data: string): StdSignDoc {
+  return {
+    chain_id: "",
+    account_number: "0",
+    sequence: "0",
+    fee: { gas: "0", amount: [] },
+    msgs: [{ type: "sign/MsgSignData", value: { signer, data: toBase64(toUtf8(data)) } }],
+    memo: "",
+  };
+}
+
+/** Formats base units of tUSDT (6 decimals) as "19.40". */
+export function formatTusdt(amount: string | bigint, digits = 2): string {
+  const v = BigInt(amount);
+  const whole = v / TUSDT;
+  const frac = (v % TUSDT).toString().padStart(6, "0").slice(0, digits);
+  return digits > 0 ? `${whole}.${frac}` : whole.toString();
+}
+
+/** Parses "19.4" into base units. Returns null for anything that is not a plain positive number. */
+export function parseTusdt(text: string): bigint | null {
+  const m = /^(\d+)(?:\.(\d{1,6}))?$/.exec(text.trim());
+  if (!m) return null;
+  return BigInt(m[1]) * TUSDT + BigInt((m[2] ?? "").padEnd(6, "0"));
+}
+
+export * from "./types.ts";
+
+/** Base64 JSON for a CW20 `Send` hook message. */
+export const hookMsg = (msg: unknown): string => toBase64(toUtf8(JSON.stringify(msg)));
