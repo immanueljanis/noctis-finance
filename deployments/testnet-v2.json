@@ -1,0 +1,86 @@
+{
+  "chainId": "mechain_400-1",
+  "rpc": "https://beta-hub-26657.explorer-testnet.me",
+  "rest": "https://beta-hub-1317.explorer-testnet.me",
+  "gasPrice": "0.05umec",
+  "deployedAt": "2026-12-18T18:44:29.906Z",
+  "deployer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+  "codeIds": {
+    "tusdt": 194,
+    "noctis": 195
+  },
+  "contracts": {
+    "tusdt": "me1y5qltzdn4art9mqkqxefrzs3d0n66h7l9xu3fr53lspczdsxklcsv3gs2y",
+    "noctis": "me1vj0wmpt8x2tpwvxsfqmjcaxrurj299fpp4gr6fdd9keka7u53npsg375k4"
+  },
+  "merchant": "me1c364m0wvj48j7aggts4nx80sg9043x258j68y6",
+  "params": {
+    "monthSeconds": 120,
+    "graceSeconds": 120,
+    "minKycLevel": 2,
+    "faucetAmount": "1000000000",
+    "minInstallment": "1000000",
+    "minMemberSet": 1,
+    "minNoteSet": 2
+  },
+  "scopes": {
+    "account": "noctis-account-v1",
+    "notes": {
+      "1": "noctis-note-1",
+      "10": "noctis-note-10",
+      "100": "noctis-note-100"
+    }
+  },
+  "runRecords": [
+    {
+      "step": "store tusdt",
+      "tx": "6D176C6DFB109F7E20CC7AE62CE02547F77A41BAFF10B32643C69F46E7843C03",
+      "height": 5918189,
+      "gasUsed": 11029589,
+      "codeId": 194,
+      "bytes": 284439,
+      "sha256": "aec2f05e22aa65e9ec5c411cd13f1b7db478d752b75f81280d3e0eb4105e5995"
+    },
+    {
+      "step": "store noctis",
+      "tx": "6875A380E1D44551E3A7007B6EE7CF8D71D7900379AEF47729D8B0C252BBE029",
+      "height": 5918190,
+      "gasUsed": 29288524,
+      "codeId": 195,
+      "bytes": 771245,
+      "sha256": "7a2585d2ee01deebe7e3d5792d0dd114ad89185d75f386286bc5005fa433ab6b"
+    },
+    {
+      "step": "instantiate noctis-tusdt",
+      "tx": "9CB71BA3AAB6471A22F49B7BBE81DE7DDCA50D58DC6B488A0DF3BD81099170EF",
+      "height": 5918191,
+      "gasUsed": 217208,
+      "contract": "me1y5qltzdn4art9mqkqxefrzs3d0n66h7l9xu3fr53lspczdsxklcsv3gs2y"
+    },
+    {
+      "step": "instantiate noctis",
+      "tx": "EEE358D7F24455BDF977E3C98DC7451E8F2A7ECEA77964EE74C4D50AF5612AF1",
+      "height": 5918192,
+      "gasUsed": 378011,
+      "contract": "me1vj0wmpt8x2tpwvxsfqmjcaxrurj299fpp4gr6fdd9keka7u53npsg375k4"
+    },
+    {
+      "step": "add demo merchant",
+      "tx": "C4CAF02394021CE9335A41FDC94D2AFCB067D99DF85C331DA9E980D210841EE5",
+      "height": 5918193,
+      "gasUsed": 182102
+    },
+    {
+      "step": "faucet for pool seed",
+      "tx": "8AB831656E45B053D5A1F9D6FAF002D9CBA3A7296F28F37DEFAF6118ECD2F109",
+      "height": 5918194,
+      "gasUsed": 187641
+    },
+    {
+      "step": "seed lender pool",
+      "tx": "70B401C8FBE5CD18A66C0B9E45289610365FC61C0F0108A2C9F4B20A3135C394",
+      "height": 5918195,
+      "gasUsed": 274711
+    }
+  ]
+}
