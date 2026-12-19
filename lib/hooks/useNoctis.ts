@@ -176,13 +176,26 @@ export function useNoteTrees() {
   });
 }
 
+const subscribeNever = () => () => {};
+
+/** False in the server render and in the hydration render, true after: the two first renders always match. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(subscribeNever, () => true, () => false);
+}
+
+/**
+ * Backend health. Until hydration ends it reads as still loading, like the server HTML: a refused request fails at
+ * once, so a part of the page that hydrates later would otherwise render "Offline" over the server's "Polling".
+ */
 export function useRelayerHealth() {
-  return useQuery({
+  const hydrated = useHydrated();
+  const query = useQuery({
     queryKey: noctisKeys.relayerHealth(),
     queryFn: getRelayerHealth,
     staleTime: 30_000,
     refetchInterval: 30_000,
   });
+  return hydrated ? query : ({ ...query, data: undefined, isLoading: true, isError: false, isFetching: false } as typeof query);
 }
 
 export function useRelayerEvents(filter?: RelayerEventsFilter) {
