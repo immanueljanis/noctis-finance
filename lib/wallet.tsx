@@ -17,7 +17,6 @@ import {
 import { createNoctisSigner, parseContractError } from "./chain";
 import { DEPLOYMENT, ME_CHAIN_INFO, type KeplrChainInfo } from "./deployment";
 import { IDENTITY_TEXT, deriveKeys, stableSignature } from "./noctis";
-import { getRelayerHealth } from "./relayer";
 
 const KEPLR_SESSION_KEY = "noctis_keplr_connected_v1";
 
@@ -74,7 +73,6 @@ export interface NoctisWalletContextValue {
   deriveIdentity: () => Promise<DerivedIdentityResult | null>;
   getMeClient: () => Promise<SigningCosmWasmClient>;
   getNoctisClient: () => Promise<SigningCosmWasmClient>;
-  relayerAddress: string | null;
   error: string | null;
   clearError: () => void;
 }
@@ -103,7 +101,6 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
   const [accountKey, setAccountKey] = useState<Uint8Array | null>(null);
   const [deriving, setDeriving] = useState(false);
 
-  const [relayerAddress, setRelayerAddress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const meClientCache = useRef<{ address: string; client: SigningCosmWasmClient } | null>(null);
@@ -313,23 +310,6 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
     };
   }, [clearDerivedIdentity]);
 
-  // Poll relayer health once on mount and every 60s to track fee granter address
-  useEffect(() => {
-    let cancelled = false;
-    const fetchRelayer = async () => {
-      const health = await getRelayerHealth();
-      if (!cancelled) {
-        setRelayerAddress(health?.relayer ?? null);
-      }
-    };
-    void fetchRelayer();
-    const timer = setInterval(fetchRelayer, 60_000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, []);
-
   const value = useMemo<NoctisWalletContextValue>(
     () => ({
       meAddress,
@@ -345,7 +325,6 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
       deriveIdentity,
       getMeClient,
       getNoctisClient,
-      relayerAddress,
       error,
       clearError,
     }),
@@ -363,7 +342,6 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
       deriveIdentity,
       getMeClient,
       getNoctisClient,
-      relayerAddress,
       error,
       clearError,
     ],
