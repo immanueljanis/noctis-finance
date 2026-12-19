@@ -12,6 +12,7 @@
     "check:contracts": "cd contracts && cargo +1.81.0 test --locked",
     "check:relayer": "pnpm --filter noctis-relayer typecheck && pnpm --filter noctis-relayer test",
     "build:wasm": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-wasm.ps1",
+    "verify:contracts": "node scripts/verify-contracts.mjs",
     "e2e": "node scripts/e2e.ts",
     "test:web": "node --test \"lib/**/*.test.ts\""
   },
