@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   executeContract,
   parseContractError,
@@ -30,11 +30,12 @@ import {
   noteScopeText,
 } from "../noctis";
 import {
+  broadcastWithPendingNotes,
+  confirmNotes,
   createNoteSecret,
   loadNotes,
   markNoteSpent,
   restoreNoteIdentity,
-  saveNotes,
   subscribeNotes,
   type StoredNote,
 } from "../notes-store";
@@ -268,9 +269,28 @@ function subscribeNotesStore(onStoreChange: () => void): () => void {
   return subscribeNotes(() => onStoreChange());
 }
 
-/** Reactive subscription to the browser's local shielded note vault (`noctis_notes_v1`). */
+/** Confirms each pending vault note whose commitment is now a leaf of its note tree. */
+async function confirmPendingNotes(): Promise<void> {
+  const denoms = new Set(loadNotes().filter((n) => n.status === "pending").map((n) => n.denom));
+  for (const denom of denoms) {
+    confirmNotes(denom, await queryAllNotes(denom));
+  }
+}
+
+/**
+ * Reactive subscription to the browser's local shielded note vault (`noctis_notes_v1`), pending notes included.
+ * When the vault holds pending notes it checks the chain once, so a note whose tx landed after a lost answer gets confirmed.
+ */
 export function useStoredNotes(): StoredNote[] {
-  return useSyncExternalStore(subscribeNotesStore, getNotesSnapshot, getNotesServerSnapshot);
+  const notes = useSyncExternalStore(subscribeNotesStore, getNotesSnapshot, getNotesServerSnapshot);
+  const pendingKey = notes
+    .filter((n) => n.status === "pending")
+    .map((n) => n.commitment)
+    .join(",");
+  useEffect(() => {
+    if (pendingKey) void confirmPendingNotes().catch(() => undefined);
+  }, [pendingKey]);
+  return notes;
 }
 
 // ============================================================================
@@ -708,35 +728,28 @@ export function useShieldDeposit() {
       try {
         if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
         const denoms = normalizeDenoms(input);
-        const created = denoms.map((d) => createNoteSecret(d, input.label));
+        const created = denoms.map((d) => createNoteSecret(d, input.label).note);
         const total = denoms.reduce((sum, d) => sum + d, 0n);
-        const noteMsgs = created.map(({ note }) => ({
-          denom: note.denom,
-          commitment: note.commitment,
-        }));
+        const noteMsgs = created.map(({ denom, commitment }) => ({ denom, commitment }));
 
         const client = await getMeClient();
-        const tx = await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.tusdt,
-          {
-            send: {
-              contract: DEPLOYMENT.contracts.noctis,
-              amount: total.toString(),
-              msg: hookMsg({ shield_deposit: { notes: noteMsgs } }),
+        const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
+          executeContract(
+            client,
+            meAddress,
+            DEPLOYMENT.contracts.tusdt,
+            {
+              send: {
+                contract: DEPLOYMENT.contracts.noctis,
+                amount: total.toString(),
+                msg: hookMsg({ shield_deposit: { notes: noteMsgs } }),
+              },
             },
-          },
-          { memo: "noctis shield deposit" },
+            { memo: "noctis shield deposit", beforeBroadcast },
+          ),
         );
-
-        const stored = created.map(({ note }) => ({
-          ...note,
-          depositTx: tx.txHash,
-        }));
-        saveNotes(stored);
-
-        return { ...tx, notes: stored };
+        await confirmPendingNotes().catch(() => undefined);
+        return result;
       } catch (err) {
         throw wrapError(err);
       }
@@ -825,28 +838,21 @@ export function useBalanceToShield() {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
         const denoms = normalizeDenoms(input);
-        const created = denoms.map((d) => createNoteSecret(d, input.label));
-        const noteMsgs = created.map(({ note }) => ({
-          denom: note.denom,
-          commitment: note.commitment,
-        }));
+        const created = denoms.map((d) => createNoteSecret(d, input.label).note);
+        const noteMsgs = created.map(({ denom, commitment }) => ({ denom, commitment }));
 
         const client = await getNoctisClient();
-        const tx = await executeContract(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.noctis,
-          { balance_to_shield: { notes: noteMsgs } },
-          { granter: relayerAddress ?? undefined, memo: "noctis balance to shield" },
+        const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
+          executeContract(
+            client,
+            noctisAddress,
+            DEPLOYMENT.contracts.noctis,
+            { balance_to_shield: { notes: noteMsgs } },
+            { granter: relayerAddress ?? undefined, memo: "noctis balance to shield", beforeBroadcast },
+          ),
         );
-
-        const stored = created.map(({ note }) => ({
-          ...note,
-          depositTx: tx.txHash,
-        }));
-        saveNotes(stored);
-
-        return { ...tx, notes: stored };
+        await confirmPendingNotes().catch(() => undefined);
+        return result;
       } catch (err) {
         throw wrapError(err);
       }

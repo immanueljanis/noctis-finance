@@ -2,6 +2,7 @@ import { CosmWasmClient, SigningCosmWasmClient } from "@cosmjs/cosmwasm-stargate
 import { toUtf8 } from "@cosmjs/encoding";
 import { DirectSecp256k1Wallet, type EncodeObject } from "@cosmjs/proto-signing";
 import { GasPrice, calculateFee, type StdFee } from "@cosmjs/stargate";
+import { TxRaw } from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import { MsgExecuteContract } from "cosmjs-types/cosmwasm/wasm/v1/tx";
 import { DEPLOYMENT } from "./deployment";
 import { formatTusdt } from "./noctis";
@@ -294,33 +295,27 @@ export function buildExecuteMsg(
 }
 
 /**
- * Executes a CosmWasm contract message.
- * When `granter` is set, simulates gas and broadcasts with `fee.granter` for gasless anonymous execution.
+ * Executes a CosmWasm contract message: simulate, sign, then broadcast.
+ * When `granter` is set, the fee carries `fee.granter` for gasless anonymous execution.
+ * `beforeBroadcast` runs after the signature and before the tx leaves the browser.
  */
 export async function executeContract(
   client: SigningCosmWasmClient,
   sender: string,
   contract: string,
   msg: Record<string, unknown>,
-  opts: { granter?: string; memo?: string; gasMargin?: number } = {},
+  opts: { granter?: string; memo?: string; gasMargin?: number; beforeBroadcast?: () => void } = {},
 ): Promise<TxResult> {
   const memo = opts.memo ?? "";
-  if (opts.granter) {
-    const encodeMsg = buildExecuteMsg(sender, contract, msg);
-    const simGas = await client.simulate(sender, [encodeMsg], memo);
-    const fee = buildFee(Math.ceil(simGas * (opts.gasMargin ?? DEFAULT_GAS_MARGIN)), opts.granter);
-    const res = await client.signAndBroadcast(sender, [encodeMsg], fee, memo);
-    if (res.code !== 0) {
-      throw new Error(res.rawLog || `Transaction ${res.transactionHash} failed with code ${res.code}`);
-    }
-    return {
-      txHash: res.transactionHash,
-      height: res.height,
-      gasUsed: Number(res.gasUsed),
-    };
+  const encodeMsg = buildExecuteMsg(sender, contract, msg);
+  const simGas = await client.simulate(sender, [encodeMsg], memo);
+  const fee = buildFee(Math.ceil(simGas * (opts.gasMargin ?? DEFAULT_GAS_MARGIN)), opts.granter);
+  const signed = await client.sign(sender, [encodeMsg], fee, memo);
+  opts.beforeBroadcast?.();
+  const res = await client.broadcastTx(TxRaw.encode(signed).finish());
+  if (res.code !== 0) {
+    throw new Error(res.rawLog || `Transaction ${res.transactionHash} failed with code ${res.code}`);
   }
-
-  const res = await client.execute(sender, contract, msg, "auto", memo);
   return {
     txHash: res.transactionHash,
     height: res.height,

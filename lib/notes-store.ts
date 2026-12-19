@@ -1,7 +1,7 @@
 "use client";
 
 import { Identity } from "@semaphore-protocol/identity";
-import { NOTE_DENOMS } from "./noctis";
+import { NOTE_DENOMS } from "./noctis.ts";
 
 export const NOTES_STORAGE_KEY = "noctis_notes_v1";
 const NOTES_CHANGED_EVENT = "noctis:notes-changed";
@@ -18,6 +18,14 @@ export interface StoredNote {
   spentTx?: string;
   depositTx?: string;
   label?: string;
+  /** "pending" from the save before broadcast until the chain's note leaves hold the commitment. A note without it is confirmed. */
+  status?: "pending" | "confirmed";
+}
+
+/** The part of `Storage` the vault uses, so a test can pass an in-memory one. */
+export interface NotesStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
 }
 
 export interface CreatedNoteSecret {
@@ -34,6 +42,10 @@ export interface ImportNotesResult {
 
 function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+}
+
+function browserStorage(): NotesStorage | null {
+  return isBrowser() ? window.localStorage : null;
 }
 
 function generateId(): string {
@@ -61,18 +73,18 @@ function isValidStoredNote(raw: unknown): raw is StoredNote {
   );
 }
 
-function persistNotes(notes: StoredNote[]): StoredNote[] {
-  if (!isBrowser()) return notes;
-  window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
-  window.dispatchEvent(new CustomEvent(NOTES_CHANGED_EVENT));
+function persistNotes(notes: StoredNote[], storage: NotesStorage | null): StoredNote[] {
+  if (!storage) return notes;
+  storage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(NOTES_CHANGED_EVENT));
   return notes;
 }
 
 /** Loads all shielded notes stored in the browser vault, newest first. */
-export function loadNotes(): StoredNote[] {
-  if (!isBrowser()) return [];
+export function loadNotes(storage = browserStorage()): StoredNote[] {
+  if (!storage) return [];
   try {
-    const raw = window.localStorage.getItem(NOTES_STORAGE_KEY);
+    const raw = storage.getItem(NOTES_STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -87,9 +99,9 @@ export function saveNote(note: StoredNote): StoredNote[] {
   return saveNotes([note]);
 }
 
-/** Saves multiple shielded notes atomically in local storage. */
-export function saveNotes(incoming: readonly StoredNote[]): StoredNote[] {
-  const existing = loadNotes();
+/** Saves multiple shielded notes atomically in local storage. A confirmed note never goes back to pending. */
+export function saveNotes(incoming: readonly StoredNote[], storage = browserStorage()): StoredNote[] {
+  const existing = loadNotes(storage);
   const byCommitment = new Map<string, StoredNote>();
   for (const n of existing) {
     byCommitment.set(n.commitment, n);
@@ -103,26 +115,55 @@ export function saveNotes(incoming: readonly StoredNote[]): StoredNote[] {
       spentTx: n.spentTx ?? prev?.spentTx,
       depositTx: n.depositTx ?? prev?.depositTx,
       label: n.label ?? prev?.label,
+      status: prev && prev.status !== "pending" ? prev.status : n.status,
     });
   }
   const merged = [...byCommitment.values()].sort((a, b) => b.createdAt - a.createdAt);
-  return persistNotes(merged);
+  return persistNotes(merged, storage);
 }
 
 /** Marks a note as spent by its commitment and records the spending transaction hash. */
 export function markNoteSpent(commitment: string, txHash?: string): StoredNote[] {
-  const updated = loadNotes().map((n) =>
+  const storage = browserStorage();
+  const updated = loadNotes(storage).map((n) =>
     n.commitment === commitment
       ? { ...n, spent: true, spentTx: txHash ?? n.spentTx }
       : n,
   );
-  return persistNotes(updated);
+  return persistNotes(updated, storage);
 }
 
 /** Deletes a note from the local vault by its `id`. */
 export function deleteNote(id: string): StoredNote[] {
-  const filtered = loadNotes().filter((n) => n.id !== id);
-  return persistNotes(filtered);
+  const storage = browserStorage();
+  const filtered = loadNotes(storage).filter((n) => n.id !== id);
+  return persistNotes(filtered, storage);
+}
+
+/**
+ * Runs `broadcast` and saves the new note secrets as pending when it calls `beforeBroadcast`, after the signature
+ * and before the tx leaves the browser, so a lost answer or a closed tab never loses a secret. A refused signature
+ * saves nothing. A failed broadcast keeps the notes pending: the tx may still land, and `confirmNotes` settles that
+ * from the chain leaves.
+ */
+export async function broadcastWithPendingNotes<T extends { txHash: string }>(
+  notes: readonly StoredNote[],
+  broadcast: (beforeBroadcast: () => void) => Promise<T>,
+  storage = browserStorage(),
+): Promise<T & { notes: StoredNote[] }> {
+  const tx = await broadcast(() => saveNotes(notes.map((n) => ({ ...n, status: "pending" })), storage));
+  const stored = notes.map((n): StoredNote => ({ ...n, status: "pending", depositTx: tx.txHash }));
+  saveNotes(stored, storage);
+  return { ...tx, notes: stored };
+}
+
+/** Marks pending notes of `denom` confirmed when the chain's note leaves hold their commitment. */
+export function confirmNotes(denom: string, leaves: readonly string[], storage = browserStorage()): StoredNote[] {
+  const onChain = new Set(leaves);
+  const landed = (n: StoredNote) => n.status === "pending" && n.denom === denom && onChain.has(n.commitment);
+  const notes = loadNotes(storage);
+  if (!notes.some(landed)) return notes;
+  return persistNotes(notes.map((n): StoredNote => (landed(n) ? { ...n, status: "confirmed" } : n)), storage);
 }
 
 /** Serializes the local note vault as a portable JSON backup string. */
@@ -197,6 +238,7 @@ export function importNotesJson(raw: string): ImportNotesResult {
       spentTx: typeof n.spentTx === "string" ? n.spentTx : undefined,
       depositTx: typeof n.depositTx === "string" ? n.depositTx : undefined,
       label: typeof n.label === "string" ? n.label : undefined,
+      status: n.status === "pending" ? "pending" : undefined,
     });
   }
 
