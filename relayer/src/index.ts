@@ -36,14 +36,14 @@ const keeperMs = intEnv("KEEPER_INTERVAL_MS", 30_000);
 const indexerMs = intEnv("INDEXER_INTERVAL_MS", 10_000);
 const contracts = deployment.contracts;
 
+const { relayer, keeper } = await serviceSenders(mnemonic, deployment.rpc, deployment.gasPrice);
+checkSigners(deployment, relayer.address, keeper.address);
+
 const db = database();
 await prepareDatabase().catch((err: unknown) => {
   console.error(`Schema steps failed (${failureCode(err)})`);
   process.exit(1);
 });
-
-const { relayer, keeper } = await serviceSenders(mnemonic, deployment.rpc, deployment.gasPrice);
-checkSigners(deployment, relayer.address, keeper.address);
 console.log(`relayer ${relayer.address}, keeper ${keeper.address} on ${deployment.chainId}, noctis ${contracts.noctis}, database ${db ? "on" : "off"}`);
 
 /** The umec balance of each signer for /health, read at most every 10 s, so a flood of /health calls cannot load the RPC node. */
