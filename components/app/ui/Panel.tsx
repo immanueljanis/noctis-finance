@@ -32,7 +32,7 @@ export function Panel({ eyebrow, title, description, aside, tone = "default", cl
             </p>
           )}
         </div>
-        {aside && <div className="relative shrink-0">{aside}</div>}
+        {aside && <div className="relative min-w-0 max-w-full">{aside}</div>}
       </header>
       <div className="relative flex min-w-0 flex-1 flex-col">{children}</div>
     </section>

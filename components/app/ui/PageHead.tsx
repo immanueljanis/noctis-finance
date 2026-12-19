@@ -20,7 +20,7 @@ export function PageHead({ eyebrow, title, aside, children }: PageHeadProps) {
           <div className="arche-mono mt-[14px] max-w-[72ch] text-[14px] leading-[22px] text-pretty text-app-muted">{children}</div>
         )}
       </div>
-      {aside && <div className="shrink-0">{aside}</div>}
+      {aside && <div className="min-w-0 max-w-full">{aside}</div>}
     </div>
   );
 }
