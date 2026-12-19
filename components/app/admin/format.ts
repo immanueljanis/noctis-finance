@@ -1,23 +1,9 @@
 import { TUSDT } from "@/lib/noctis";
 
-const UMEC = 1_000_000n;
 const ME_ADDRESS_RE = /^me1[02-9ac-hj-np-z]{38,}$/;
 
 export function isMeAddress(value: string): boolean {
   return ME_ADDRESS_RE.test(value.trim());
-}
-
-/** Formats umec (6 decimals) as e.g. "4.2500" (without unit suffix). */
-export function formatMec(umec: string | bigint | null | undefined, digits = 4): string {
-  if (umec === null || umec === undefined || umec === "") return "—";
-  try {
-    const v = BigInt(umec);
-    const whole = v / UMEC;
-    const frac = (v % UMEC).toString().padStart(6, "0").slice(0, digits);
-    return digits > 0 ? `${whole.toLocaleString("en-US")}.${frac}` : whole.toLocaleString("en-US");
-  } catch {
-    return "—";
-  }
 }
 
 /** Formats basis points (e.g. 260 -> "2.6%", 300 -> "3%", 7000 -> "70%"). */

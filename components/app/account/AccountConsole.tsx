@@ -39,17 +39,8 @@ import {
   useTusdtBalance,
   type OpenAccountStep,
 } from "@/lib/hooks/useNoctis";
-import { IDENTITY_TEXT, formatTusdt, parseTusdt } from "@/lib/noctis";
+import { IDENTITY_TEXT, formatMec, formatTusdt, parseTusdt } from "@/lib/noctis";
 import { useNoctisWallet } from "@/lib/wallet";
-
-function formatMec(umec: string | undefined): string {
-  if (!umec) return "0.00";
-  try {
-    return formatTusdt(umec, 3);
-  } catch {
-    return "0.00";
-  }
-}
 
 function toNum(raw: string | undefined): number {
   if (!raw) return 0;
@@ -422,7 +413,7 @@ function AccountConsoleBody() {
                 <MetricTile
                   icon="bolt"
                   label="MEC Gas"
-                  value={meMec.isLoading ? "…" : formatMec(meMec.data)}
+                  value={meMec.isLoading ? "…" : formatMec(meMec.data ?? "0", 4)}
                   unit="MEC"
                 />
                 <MetricTile

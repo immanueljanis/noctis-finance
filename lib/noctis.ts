@@ -41,12 +41,24 @@ export function adr36SignDoc(signer: string, data: string): StdSignDoc {
   };
 }
 
+/** MEC base units (umec) per MEC: MEC has 8 decimals. */
+export const UMEC = 100_000_000n;
+
+function formatUnits(amount: string | bigint, decimals: number, digits: number): string {
+  const v = BigInt(amount);
+  const one = 10n ** BigInt(decimals);
+  const frac = (v % one).toString().padStart(decimals, "0").slice(0, digits);
+  return digits > 0 ? `${v / one}.${frac}` : (v / one).toString();
+}
+
 /** Formats base units of tUSDT (6 decimals) as "19.40". */
 export function formatTusdt(amount: string | bigint, digits = 2): string {
-  const v = BigInt(amount);
-  const whole = v / TUSDT;
-  const frac = (v % TUSDT).toString().padStart(6, "0").slice(0, digits);
-  return digits > 0 ? `${whole}.${frac}` : whole.toString();
+  return formatUnits(amount, 6, digits);
+}
+
+/** Formats umec (MEC has 8 decimals) as "1.00". */
+export function formatMec(umec: string | bigint, digits = 2): string {
+  return formatUnits(umec, 8, digits);
 }
 
 /** Parses "19.4" into base units. Returns null for anything that is not a plain positive number. */

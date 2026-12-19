@@ -73,7 +73,7 @@ export interface KeplrChainInfo {
 const MEC_CURRENCY: KeplrCurrency = {
   coinDenom: "MEC",
   coinMinimalDenom: "umec",
-  coinDecimals: 6,
+  coinDecimals: 8,
 };
 
 export const ME_CHAIN_INFO: KeplrChainInfo = {

@@ -13,10 +13,13 @@ import {
 import { Square } from "@/components/arche/primitives/Square";
 import { DEPLOYMENT, RELAYER_URL } from "@/lib/deployment";
 import { useRelayerHealth } from "@/lib/hooks/useNoctis";
-import { formatMec, formatUtcTime } from "./format";
+import { UMEC, formatMec } from "@/lib/noctis";
+import { formatUtcTime } from "./format";
 
 const STARTUP_CMD = `pnpm --filter noctis-relayer start`;
-const LOW_MEC_UMEC = 500_000n;
+
+/** The backend keeps 0.5 MEC for the keeper and stops new fee grants below it. */
+const LOW_MEC_UMEC = UMEC / 2n;
 
 function isLowMec(umec: string | null | undefined): boolean {
   if (!umec) return false;
@@ -25,6 +28,10 @@ function isLowMec(umec: string | null | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+function mecOrDash(umec: string | null | undefined): string {
+  return umec ? formatMec(umec, 4) : "—";
 }
 
 function StatusDot({ state }: { state: "live" | "warn" | "off" | "loading" }) {
@@ -196,7 +203,7 @@ export function RelayerHealthPanel() {
               icon="cpu"
               state={isLowMec(health.balances?.relayer) ? "warn" : "live"}
               statusLabel={isLowMec(health.balances?.relayer) ? "LOW GAS" : "LIVE"}
-              metric={formatMec(health.balances?.relayer)}
+              metric={mecOrDash(health.balances?.relayer)}
               unit="MEC"
               tone={isLowMec(health.balances?.relayer) ? "alert" : "default"}
               sub={
@@ -224,7 +231,7 @@ export function RelayerHealthPanel() {
                       ? "ACTIVE"
                       : "INIT"
               }
-              metric={formatMec(health.balances?.keeper)}
+              metric={mecOrDash(health.balances?.keeper)}
               unit="MEC"
               tone={
                 keeperObj?.error || isLowMec(health.balances?.keeper)
