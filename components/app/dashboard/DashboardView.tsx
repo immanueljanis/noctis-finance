@@ -27,7 +27,7 @@ import {
   type GlyphName,
   type SplitSegment,
 } from "@/components/app/ui";
-import { DEPLOYMENT, RELAYER_URL } from "@/lib/deployment";
+import { DEPLOYMENT } from "@/lib/deployment";
 import {
   useAccount,
   useMemberTree,
@@ -655,10 +655,7 @@ export function DashboardView() {
           {events.isLoading ? (
             <Loading label="Checking indexer…" />
           ) : events.data?.offline || events.isError ? (
-            <div
-              title={RELAYER_URL}
-              className="arche-mono flex items-center justify-between gap-[10px] border border-dashed border-arche-line bg-white px-[14px] py-[14px] text-[12px] text-app-muted"
-            >
+            <div className="arche-mono flex items-center justify-between gap-[10px] border border-dashed border-arche-line bg-white px-[14px] py-[14px] text-[12px] text-app-muted">
               <span className="inline-flex items-center gap-[8px]">
                 <Glyph name="alert" size={14} className="text-app-expired" />
                 <span>Relayer offline · RPC live</span>

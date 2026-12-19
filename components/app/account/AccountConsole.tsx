@@ -22,7 +22,7 @@ import {
   type StepRailItem,
   type TxStepState,
 } from "@/components/app/ui";
-import { DEPLOYMENT, RELAYER_URL } from "@/lib/deployment";
+import { DEPLOYMENT } from "@/lib/deployment";
 import {
   useAccount,
   useFaucet,
@@ -640,7 +640,7 @@ function AccountConsoleBody() {
                   className="arche-mono flex items-center gap-[8px] border border-dashed border-app-expired bg-app-expired/10 px-[12px] py-[8px] text-[12px] text-app-expired-ink"
                 >
                   <Glyph name="alert" size={13} />
-                  <span>Relayer offline ({RELAYER_URL}) · Step 4 paused</span>
+                  <span>Relayer offline · Step 4 paused</span>
                 </div>
               )}
 

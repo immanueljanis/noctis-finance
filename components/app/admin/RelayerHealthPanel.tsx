@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   AddressName,
   Badge,
@@ -11,12 +10,10 @@ import {
   type GlyphName,
 } from "@/components/app/ui";
 import { Square } from "@/components/arche/primitives/Square";
-import { DEPLOYMENT, RELAYER_URL } from "@/lib/deployment";
+import { DEPLOYMENT } from "@/lib/deployment";
 import { useRelayerHealth } from "@/lib/hooks/useNoctis";
 import { UMEC, formatMec } from "@/lib/noctis";
 import { formatUtcTime } from "./format";
-
-const STARTUP_CMD = `pnpm --filter noctis-relayer start`;
 
 /** The backend keeps 0.5 MEC for the keeper and stops new fee grants below it. */
 const LOW_MEC_UMEC = UMEC / 2n;
@@ -108,14 +105,6 @@ function ServiceNodeCard({
 
 export function RelayerHealthPanel() {
   const healthQuery = useRelayerHealth();
-  const [copiedCmd, setCopiedCmd] = useState(false);
-
-  useEffect(() => {
-    if (!copiedCmd) return;
-    const t = window.setTimeout(() => setCopiedCmd(false), 1600);
-    return () => window.clearTimeout(t);
-  }, [copiedCmd]);
-
   const health = healthQuery.data;
   const isChecking = healthQuery.isLoading;
   const isOnline = Boolean(health?.ok);
@@ -134,11 +123,6 @@ export function RelayerHealthPanel() {
   const keeperResults = keeperObj?.results ?? [];
   const autodebitCount = keeperResults.filter((r) => r.action === "autodebit").length;
   const defaultCount = keeperResults.filter((r) => r.action === "mark_default").length;
-
-  const copyCommand = () => {
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(STARTUP_CMD).then(() => setCopiedCmd(true));
-  };
 
   return (
     <Panel
@@ -292,7 +276,6 @@ export function RelayerHealthPanel() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-[18px] gap-y-[6px] border-t border-dashed border-arche-line pt-[12px] arche-mono text-[11px] text-app-muted">
-            <span>{RELAYER_URL}</span>
             <span className="text-black">{health.chainId}</span>
             <AddressName address={health.noctis} head={8} tail={5} />
           </div>
@@ -329,7 +312,7 @@ export function RelayerHealthPanel() {
               metric="—"
               unit="MEC"
               tone="alert"
-              sub={<span>{RELAYER_URL}</span>}
+              sub={<span>Gas grants · relays</span>}
             />
             <ServiceNodeCard
               name="Keeper HD1"
@@ -353,21 +336,11 @@ export function RelayerHealthPanel() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-[10px] border border-dashed border-arche-line bg-white px-[14px] py-[10px]">
-            <div className="flex min-w-0 items-center gap-[10px]">
-              <Badge tone="live">Direct RPC</Badge>
-              <code className="arche-mono truncate text-[12px] font-medium text-black">
-                {STARTUP_CMD}
-              </code>
-            </div>
-            <button
-              type="button"
-              onClick={copyCommand}
-              className="wl-btn app-focus arche-mono inline-flex h-[28px] shrink-0 cursor-pointer items-center gap-[5px] border border-dashed border-arche-line bg-arche-bg px-[10px] text-[10px] font-semibold uppercase tracking-[0.05em] text-arche-accent transition-colors hover:border-arche-accent hover:bg-arche-accent hover:text-white"
-            >
-              <Glyph name={copiedCmd ? "check" : "note"} size={12} />
-              {copiedCmd ? "Copied" : "Copy"}
-            </button>
+          <div className="flex flex-wrap items-center gap-[10px] border border-dashed border-arche-line bg-white px-[14px] py-[10px]">
+            <Badge tone="live">Direct RPC</Badge>
+            <span className="arche-mono text-[12px] text-app-muted">
+              Backend offline. Reads and fee-granted txs still work. Open account and private withdraw wait for it.
+            </span>
           </div>
         </div>
       )}
