@@ -8,11 +8,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check": "pnpm run check:contracts && pnpm run check:relayer && tsc --noEmit",
+    "check": "pnpm run check:contracts && pnpm run check:relayer && pnpm run test:web && tsc --noEmit",
     "check:contracts": "cd contracts && cargo +1.81.0 test --locked",
     "check:relayer": "pnpm --filter noctis-relayer typecheck && pnpm --filter noctis-relayer test",
     "build:wasm": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-wasm.ps1",
-    "e2e": "node scripts/e2e.ts"
+    "e2e": "node scripts/e2e.ts",
+    "test:web": "node --test \"lib/**/*.test.ts\""
   },
   "dependencies": {
     "@cosmjs/amino": "0.32.4",
