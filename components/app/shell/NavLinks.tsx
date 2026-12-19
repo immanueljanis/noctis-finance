@@ -12,10 +12,11 @@ export const NAV_ITEMS: ReadonlyArray<{
 }> = [
   { label: "Overview", href: "/dashboard", icon: "dashboard", also: [] },
   { label: "Account", href: "/account", icon: "shield", also: [] },
-  { label: "Pay Later", href: "/checkout", icon: "card", also: [] },
+  { label: "Store", href: "/store", icon: "store", also: [] },
+  { label: "Pay Later", href: "/checkout", icon: "card", also: ["/plan"] },
   { label: "Pool", href: "/pool", icon: "pool", also: [] },
   { label: "Shield", href: "/shield", icon: "eyeOff", also: [] },
-  { label: "Admin", href: "/admin", icon: "sliders", also: [] },
+  { label: "Records", href: "/records", icon: "activity", also: [] },
 ];
 
 const LINK =

@@ -12,6 +12,9 @@ export function AppFooter() {
         <span>ME Testnet · mechain_400-1</span>
         <AddressLink address={NOCTIS_CONTRACT}>Noctis Contract</AddressLink>
         <AddressLink address={TUSDT_CONTRACT}>tUSDT Token</AddressLink>
+        <Link href="/admin" className="app-link">
+          Admin
+        </Link>
         <Link href="/" className="app-link ml-auto text-black phone:ml-0">
           ← Overview
         </Link>
