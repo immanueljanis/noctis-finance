@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import {
+  executeAsNoctis,
   executeContract,
   parseContractError,
   queryAccount,
@@ -300,8 +301,7 @@ export function useStoredNotes(): StoredNote[] {
 /** Mints testnet tUSDT from the faucet (defaults to ME ID wallet; supports `target: "noctis"`). */
 export function useFaucet() {
   const qc = useQueryClient();
-  const { meAddress, noctisAddress, relayerAddress, getMeClient, getNoctisClient } =
-    useNoctisWallet();
+  const { meAddress, noctisAddress, getMeClient, getNoctisClient } = useNoctisWallet();
 
   return useMutation<TxResult, Error, { target?: "me" | "noctis" } | void>({
     mutationFn: async (vars) => {
@@ -310,12 +310,12 @@ export function useFaucet() {
         if (target === "noctis") {
           if (!noctisAddress) throw new Error("Derive your anonymous Noctis identity first.");
           const client = await getNoctisClient();
-          return await executeContract(
+          return await executeAsNoctis(
             client,
             noctisAddress,
             DEPLOYMENT.contracts.tusdt,
             { faucet: {} },
-            { granter: relayerAddress ?? undefined, memo: "noctis faucet" },
+            { memo: "noctis faucet" },
           );
         }
         if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
@@ -466,7 +466,7 @@ export function useRequestFeeGrant() {
  */
 export function useTopUpAccount() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<TxResult, Error, { amount: string | bigint }>({
     mutationFn: async ({ amount }) => {
@@ -475,7 +475,7 @@ export function useTopUpAccount() {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
         const client = await getNoctisClient();
-        return await executeContract(
+        return await executeAsNoctis(
           client,
           noctisAddress,
           DEPLOYMENT.contracts.tusdt,
@@ -486,7 +486,7 @@ export function useTopUpAccount() {
               msg: hookMsg({ top_up: {} }),
             },
           },
-          { granter: relayerAddress ?? undefined, memo: "noctis top up" },
+          { memo: "noctis top up" },
         );
       } catch (err) {
         throw wrapError(err);
@@ -503,7 +503,7 @@ export function useTopUpAccount() {
 /** Toggles keeper autodebit on the anonymous Noctis account. */
 export function useSetAutodebit() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<TxResult, Error, { on: boolean }>({
     mutationFn: async ({ on }) => {
@@ -512,12 +512,12 @@ export function useSetAutodebit() {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
         const client = await getNoctisClient();
-        return await executeContract(
+        return await executeAsNoctis(
           client,
           noctisAddress,
           DEPLOYMENT.contracts.noctis,
           { set_autodebit: { on } },
-          { granter: relayerAddress ?? undefined, memo: "noctis autodebit" },
+          { memo: "noctis autodebit" },
         );
       } catch (err) {
         throw wrapError(err);
@@ -533,7 +533,7 @@ export function useSetAutodebit() {
 /** Opens a PayLater installment plan with an allowlisted merchant using the anonymous Noctis account. */
 export function useCheckout() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<
     TxResult,
@@ -546,7 +546,7 @@ export function useCheckout() {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
         const client = await getNoctisClient();
-        return await executeContract(
+        return await executeAsNoctis(
           client,
           noctisAddress,
           DEPLOYMENT.contracts.noctis,
@@ -558,7 +558,7 @@ export function useCheckout() {
               tenor,
             },
           },
-          { granter: relayerAddress ?? undefined, memo: "noctis checkout" },
+          { memo: "noctis checkout" },
         );
       } catch (err) {
         throw wrapError(err);
@@ -579,7 +579,7 @@ export function useCheckout() {
 /** Borrows a cash loan into the anonymous Noctis balance (requires Tier 1+). */
 export function useBorrow() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<TxResult, Error, { amount: string | bigint; tenor: number }>({
     mutationFn: async ({ amount, tenor }) => {
@@ -588,7 +588,7 @@ export function useBorrow() {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
         const client = await getNoctisClient();
-        return await executeContract(
+        return await executeAsNoctis(
           client,
           noctisAddress,
           DEPLOYMENT.contracts.noctis,
@@ -598,7 +598,7 @@ export function useBorrow() {
               tenor,
             },
           },
-          { granter: relayerAddress ?? undefined, memo: "noctis borrow" },
+          { memo: "noctis borrow" },
         );
       } catch (err) {
         throw wrapError(err);
@@ -618,7 +618,7 @@ export function useBorrow() {
 /** Pays the next unpaid installment of a plan from the anonymous Noctis balance. */
 export function usePayInstallment() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<TxResult, Error, { planId: number }>({
     mutationFn: async ({ planId }) => {
@@ -627,12 +627,12 @@ export function usePayInstallment() {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
         const client = await getNoctisClient();
-        return await executeContract(
+        return await executeAsNoctis(
           client,
           noctisAddress,
           DEPLOYMENT.contracts.noctis,
           { pay_installment: { plan_id: planId } },
-          { granter: relayerAddress ?? undefined, memo: "noctis pay installment" },
+          { memo: "noctis pay installment" },
         );
       } catch (err) {
         throw wrapError(err);
@@ -767,7 +767,7 @@ export function useShieldDeposit() {
  */
 export function useShieldToBalance() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<
     TxResult,
@@ -800,12 +800,12 @@ export function useShieldToBalance() {
 
         onStep?.("submit");
         const client = await getNoctisClient();
-        const tx = await executeContract(
+        const tx = await executeAsNoctis(
           client,
           noctisAddress,
           DEPLOYMENT.contracts.noctis,
           { shield_to_balance: { denom: note.denom, proof } },
-          { granter: relayerAddress ?? undefined, memo: "noctis shield to balance" },
+          { memo: "noctis shield to balance" },
         );
 
         markNoteSpent(note.commitment, tx.txHash);
@@ -829,7 +829,7 @@ export function useShieldToBalance() {
  */
 export function useBalanceToShield() {
   const qc = useQueryClient();
-  const { noctisAddress, relayerAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, getNoctisClient } = useNoctisWallet();
 
   return useMutation<ShieldNotesResult, Error, ShieldNotesInput>({
     mutationFn: async (input) => {
@@ -843,12 +843,12 @@ export function useBalanceToShield() {
 
         const client = await getNoctisClient();
         const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
-          executeContract(
+          executeAsNoctis(
             client,
             noctisAddress,
             DEPLOYMENT.contracts.noctis,
             { balance_to_shield: { notes: noteMsgs } },
-            { granter: relayerAddress ?? undefined, memo: "noctis balance to shield", beforeBroadcast },
+            { memo: "noctis balance to shield", beforeBroadcast },
           ),
         );
         await confirmPendingNotes().catch(() => undefined);

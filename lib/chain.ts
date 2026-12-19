@@ -5,6 +5,7 @@ import { GasPrice, calculateFee, type StdFee } from "@cosmjs/stargate";
 import { TxRaw } from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import { MsgExecuteContract } from "cosmjs-types/cosmwasm/wasm/v1/tx";
 import { DEPLOYMENT } from "./deployment";
+import { grantedFee } from "./fee";
 import { formatTusdt } from "./noctis";
 import { RelayerError } from "./relayer";
 import type {
@@ -65,7 +66,7 @@ export interface NoctisSignerBundle {
 }
 
 const EXECUTE_TYPE_URL = "/cosmwasm.wasm.v1.MsgExecuteContract";
-const DEFAULT_GAS_MARGIN = 1.3;
+const GAS_MARGIN = 1.3;
 const TREE_PAGE_LIMIT = 500;
 
 let readClientPromise: Promise<CosmWasmClient> | null = null;
@@ -271,12 +272,6 @@ export async function createNoctisSigner(
   return { address, wallet, client };
 }
 
-/** Builds a `StdFee` at the deployment gas price, attaching `granter` for gasless fee-granted txs. */
-export function buildFee(gas: number, granter?: string): StdFee {
-  const base = calculateFee(Math.ceil(gas), GasPrice.fromString(DEPLOYMENT.gasPrice));
-  return granter ? { ...base, granter } : base;
-}
-
 /** Builds a `MsgExecuteContract` `EncodeObject` with zero native funds. */
 export function buildExecuteMsg(
   sender: string,
@@ -294,23 +289,24 @@ export function buildExecuteMsg(
   };
 }
 
-/**
- * Executes a CosmWasm contract message: simulate, sign, then broadcast.
- * When `granter` is set, the fee carries `fee.granter` for gasless anonymous execution.
- * `beforeBroadcast` runs after the signature and before the tx leaves the browser.
- */
-export async function executeContract(
+/** `beforeBroadcast` runs after the signature and before the tx leaves the browser. */
+export interface TxOptions {
+  memo?: string;
+  beforeBroadcast?: () => void;
+}
+
+async function signAndBroadcast(
   client: SigningCosmWasmClient,
   sender: string,
   contract: string,
   msg: Record<string, unknown>,
-  opts: { granter?: string; memo?: string; gasMargin?: number; beforeBroadcast?: () => void } = {},
+  feeFor: (gas: number) => StdFee,
+  opts: TxOptions,
 ): Promise<TxResult> {
   const memo = opts.memo ?? "";
   const encodeMsg = buildExecuteMsg(sender, contract, msg);
   const simGas = await client.simulate(sender, [encodeMsg], memo);
-  const fee = buildFee(Math.ceil(simGas * (opts.gasMargin ?? DEFAULT_GAS_MARGIN)), opts.granter);
-  const signed = await client.sign(sender, [encodeMsg], fee, memo);
+  const signed = await client.sign(sender, [encodeMsg], feeFor(simGas * GAS_MARGIN), memo);
   opts.beforeBroadcast?.();
   const res = await client.broadcastTx(TxRaw.encode(signed).finish());
   if (res.code !== 0) {
@@ -321,6 +317,33 @@ export async function executeContract(
     height: res.height,
     gasUsed: Number(res.gasUsed),
   };
+}
+
+/** Executes a contract message from the ME ID wallet, which pays its own fee: simulate, sign, then broadcast. */
+export function executeContract(
+  client: SigningCosmWasmClient,
+  sender: string,
+  contract: string,
+  msg: Record<string, unknown>,
+  opts: TxOptions = {},
+): Promise<TxResult> {
+  const feeFor = (gas: number) => calculateFee(Math.ceil(gas), GasPrice.fromString(DEPLOYMENT.gasPrice));
+  return signAndBroadcast(client, sender, contract, msg, feeFor, opts);
+}
+
+/**
+ * Executes a contract message from the Noctis account. The fee always names this deployment's relayer
+ * as granter, never the account itself, so a tx works while the backend is down.
+ */
+export function executeAsNoctis(
+  client: SigningCosmWasmClient,
+  sender: string,
+  contract: string,
+  msg: Record<string, unknown>,
+  opts: TxOptions = {},
+): Promise<TxResult> {
+  const feeFor = (gas: number) => grantedFee(gas, DEPLOYMENT.gasPrice, DEPLOYMENT.relayer);
+  return signAndBroadcast(client, sender, contract, msg, feeFor, opts);
 }
 
 /** Extracts a clean, user-readable message from CosmWasm, Cosmos SDK, Keplr, or Relayer errors. */
