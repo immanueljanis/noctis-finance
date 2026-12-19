@@ -104,8 +104,8 @@ async function fetchWithTimeout(
     throw new RelayerError(
       "NETWORK_ERROR",
       isAbort
-        ? "Relayer request timed out. Check if the relayer service is running."
-        : "Cannot reach Noctis relayer service. Make sure it is running and reachable.",
+        ? "The Noctis service did not answer in time. Try again later."
+        : "The Noctis service is offline. Try again later.",
     );
   } finally {
     clearTimeout(timer);

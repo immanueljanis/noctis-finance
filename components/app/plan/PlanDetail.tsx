@@ -57,16 +57,21 @@ export function PlanDetail({ id }: { id: string }) {
   const nowSec = nowMs === null ? null : Math.floor(nowMs / 1_000);
 
   if (!validId || plan.isError) {
+    const missing = !validId || /not found/.test(plan.error?.message ?? "");
     return (
       <EmptyState
-        title={`Plan ${id} not found`}
+        title={missing ? `Plan ${id} not found` : `Could not load plan ${id}`}
         action={
           <Link href="/store" className="inline-flex">
             <ActionButton label="Go to the store" tone="secondary" size="small" />
           </Link>
         }
       >
-        {plan.error?.message ?? "A plan id is a whole number."}
+        {!validId
+          ? "A plan id is a whole number."
+          : missing
+            ? "No plan has this id on ME Testnet."
+            : "ME Testnet did not answer. Try again in a moment."}
       </EmptyState>
     );
   }
@@ -89,6 +94,7 @@ export function PlanDetail({ id }: { id: string }) {
       await plan.refetch();
     } catch (err) {
       setPayState({ status: "failed", message: err instanceof Error ? err.message : "Payment failed." });
+      await plan.refetch();
     }
   }
 
@@ -197,7 +203,7 @@ export function PlanDetail({ id }: { id: string }) {
                 size="large"
                 label={pay.isPending ? "Paying…" : `Pay #${nextIndex + 1} · ${formatTusdt(next.amount)} tUSDT`}
                 hoverLabel="From Noctis balance"
-                disabled={pay.isPending || short > 0n}
+                disabled={pay.isPending || plan.isFetching || short > 0n}
                 onClick={() => void payNext()}
               />
               {short > 0n && (

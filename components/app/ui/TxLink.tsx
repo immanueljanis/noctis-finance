@@ -14,10 +14,12 @@ export function shortHash(hash: string): string {
   return `${hash.slice(0, 8)}…${hash.slice(-4)}`;
 }
 
+/** A link to the tx on the explorer; nothing for an empty hash, such as a retry the chain showed already done. */
 export function TxLink({ hash, label, className = "" }: { hash: string; label?: ReactNode; className?: string }) {
+  if (!hash) return null;
   return (
     <a
-      href={`${EXPLORER_BASE}/tx/${hash}`}
+      href={`${EXPLORER_BASE}/tx/${encodeURIComponent(hash)}`}
       target="_blank"
       rel="noreferrer"
       className={`arche-mono app-link text-[12px] whitespace-nowrap ${className}`}

@@ -39,6 +39,7 @@ export function StoreItemView({ slug }: { slug: string }) {
     queryKey: ["noctis", "order", DEPLOYMENT.merchant, orderId],
     queryFn: () => queryOrder(DEPLOYMENT.merchant, orderId ?? ""),
     enabled: txState.status === "done" && orderId !== null,
+    refetchInterval: (query) => (query.state.data ? false : 3_000),
   });
 
   if (!item) return null;
@@ -46,6 +47,14 @@ export function StoreItemView({ slug }: { slug: string }) {
   const minInstallment = BigInt(config.data?.min_installment ?? DEPLOYMENT.params.minInstallment);
   const tenors = allowedTenors(item.price, minInstallment);
   const tenor = pickedTenor ?? (tenors.includes(3) ? 3 : tenors[0]);
+  if (tenor === undefined) {
+    return (
+      <PageHead eyebrow="STORE · ITEM" title={item.name}>
+        This item costs less than {formatTusdt(minInstallment)} tUSDT per installment, the contract minimum, so no
+        tenor fits it.
+      </PageHead>
+    );
+  }
   const feeBps =
     config.data?.paylater_fees.find((f) => f.tenor === tenor)?.bps_per_month ?? FALLBACK_FEE_BPS[tenor] ?? 0;
   const merchantFeeBps = config.data?.merchant_fee_bps ?? 300;
@@ -66,9 +75,13 @@ export function StoreItemView({ slug }: { slug: string }) {
       ? `Over your free limit of ${formatTusdt(acc.free_limit)} tUSDT.`
       : null;
 
+  /**
+   * One order id per item view, kept across retries: a retry after a lost answer then hits DuplicateOrder, which the
+   * checkout hook reports as done when the chain shows this account's plan, instead of opening a second plan.
+   */
   async function payLater() {
-    if (!item) return;
-    const id = crypto.randomUUID();
+    if (!item || tenor === undefined) return;
+    const id = orderId ?? crypto.randomUUID();
     setOrderId(id);
     setTxState({ status: "mining" });
     try {
@@ -156,7 +169,7 @@ export function StoreItemView({ slug }: { slug: string }) {
                   tone="primary"
                   label={checkout.isPending ? "Executing…" : `Pay later · ${formatTusdt(preview.installments[0])} × ${tenor}`}
                   hoverLabel="Gasless checkout"
-                  disabled={checkout.isPending || !acc || Boolean(blocker)}
+                  disabled={checkout.isPending || !acc || !config.data || Boolean(blocker) || txState.status === "done"}
                   onClick={() => void payLater()}
                 />
                 {blocker && (

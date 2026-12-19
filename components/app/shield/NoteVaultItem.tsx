@@ -165,6 +165,10 @@ export function NoteVaultItem({
         },
       });
       setClaimStep({ status: "done", hash: tx.txHash });
+      if (tx.alreadyDone) {
+        setClaimStageDetail("This note was already spent earlier. Nothing new was credited.");
+        return;
+      }
       onSpent({
         kind: "balance",
         denomLabel,
@@ -203,6 +207,10 @@ export function NoteVaultItem({
         },
       });
       setWithdrawStep({ status: "done", hash: tx.txHash });
+      if (tx.alreadyDone) {
+        setWithdrawStageDetail("This note was already spent earlier. Nothing new was paid out.");
+        return;
+      }
       onSpent({
         kind: "withdraw",
         denomLabel,
@@ -254,7 +262,7 @@ export function NoteVaultItem({
                       note.spent ? "bg-black/25" : "bg-arche-accent"
                     }`}
                   />
-                  {note.spent ? "Spent" : "Unspent"}
+                  {note.spent ? "Spent" : note.status === "pending" ? "Pending" : "Unspent"}
                 </span>
 
                 {/* Tree readiness chip */}

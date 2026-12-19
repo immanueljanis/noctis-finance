@@ -145,7 +145,7 @@ export function ShieldConsole() {
     for (const note of storedNotes) {
       if (note.spent) {
         spent += 1;
-      } else {
+      } else if (note.status !== "pending") {
         unspent += 1;
         value += BigInt(note.denom);
         if (note.denom in byDenom) {
@@ -162,7 +162,7 @@ export function ShieldConsole() {
   }, [storedNotes]);
 
   const filteredNotes = useMemo(() => {
-    if (filter === "unspent") return storedNotes.filter((n) => !n.spent);
+    if (filter === "unspent") return storedNotes.filter((n) => !n.spent && n.status !== "pending");
     if (filter === "spent") return storedNotes.filter((n) => n.spent);
     return storedNotes;
   }, [storedNotes, filter]);
