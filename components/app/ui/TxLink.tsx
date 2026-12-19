@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-
-export const EXPLORER_BASE = "https://beta-hub.explorer-testnet.me";
+import { explorerAddressUrl, explorerTxUrl } from "@/lib/explorer";
 
 export function shortAddress(address: string, head = 8, tail = 5): string {
   if (!address) return "";
@@ -19,7 +18,7 @@ export function TxLink({ hash, label, className = "" }: { hash: string; label?: 
   if (!hash) return null;
   return (
     <a
-      href={`${EXPLORER_BASE}/tx/${encodeURIComponent(hash)}`}
+      href={explorerTxUrl(hash)}
       target="_blank"
       rel="noreferrer"
       className={`arche-mono app-link text-[12px] whitespace-nowrap ${className}`}
@@ -42,7 +41,7 @@ export function AddressLink({
 }) {
   return (
     <a
-      href={`${EXPLORER_BASE}/account/${address}`}
+      href={explorerAddressUrl(address)}
       target="_blank"
       rel="noreferrer"
       className={`arche-mono app-link whitespace-nowrap ${className}`}

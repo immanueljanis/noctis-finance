@@ -1,5 +1,6 @@
 import type { FlowNode, GlyphName } from "@/components/app/ui/Visuals";
-import { DEPLOYMENT, explorerAddrUrl } from "@/lib/deployment";
+import { DEPLOYMENT } from "@/lib/deployment";
+import { explorerAddressUrl } from "@/lib/explorer";
 
 export const LINKS = {
   dashboard: "/dashboard",
@@ -9,8 +10,8 @@ export const LINKS = {
   shield: "/shield",
   admin: "/admin",
   github: "https://github.com/immanueljanis/noctis-finance",
-  noctisExplorer: explorerAddrUrl(DEPLOYMENT.contracts.noctis),
-  tusdtExplorer: explorerAddrUrl(DEPLOYMENT.contracts.tusdt),
+  noctisExplorer: explorerAddressUrl(DEPLOYMENT.contracts.noctis),
+  tusdtExplorer: explorerAddressUrl(DEPLOYMENT.contracts.tusdt),
 } as const;
 
 export const NAV_LINKS = [

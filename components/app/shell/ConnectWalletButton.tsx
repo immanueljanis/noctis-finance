@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ActionButton } from "@/components/app/ui/ActionButton";
 import { Badge } from "@/components/app/ui/Badge";
-import { EXPLORER_BASE, shortAddress } from "@/components/app/ui/TxLink";
+import { shortAddress } from "@/components/app/ui/TxLink";
+import { explorerAddressUrl } from "@/lib/explorer";
 import { useNoctisWallet } from "@/lib/wallet";
 
 const MENU_ITEM =
@@ -141,7 +142,7 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
 
               <a
                 className={MENU_ITEM}
-                href={`${EXPLORER_BASE}/account/${meAddress}`}
+                href={explorerAddressUrl(meAddress)}
                 target="_blank"
                 rel="noreferrer"
               >

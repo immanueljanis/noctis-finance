@@ -103,13 +103,3 @@ export const ME_CHAIN_INFO: KeplrChainInfo = {
   ],
   stakeCurrency: MEC_CURRENCY,
 };
-
-export const EXPLORER_URL = "https://beta-hub.explorer-testnet.me";
-
-export function explorerTxUrl(txHash: string): string {
-  return `${EXPLORER_URL}/tx/${encodeURIComponent(txHash)}`;
-}
-
-export function explorerAddrUrl(addr: string): string {
-  return `${EXPLORER_URL}/account/${encodeURIComponent(addr)}`;
-}
