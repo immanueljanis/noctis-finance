@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ActionButton,
@@ -17,6 +18,7 @@ import {
   type TxStepState,
 } from "@/components/app/ui";
 import { Square } from "@/components/arche/primitives/Square";
+import { queryAllNotes } from "@/lib/chain";
 import { DEPLOYMENT } from "@/lib/deployment";
 import {
   useAccount,
@@ -100,6 +102,17 @@ export function ShieldConsole() {
 
   const noteTrees = noteTreesQuery.data;
   const minNoteSet = configQuery.data?.min_note_set ?? DEPLOYMENT.params.minNoteSet;
+  const treeSizes = noteTrees ? DENOM_OPTIONS.map((o) => noteTrees[o.key].size).join(",") : null;
+  const leavesQuery = useQuery({
+    queryKey: ["noctis", "noteLeaves", treeSizes],
+    queryFn: async () =>
+      Object.fromEntries(
+        await Promise.all(DENOM_OPTIONS.map(async (o) => [o.key, await queryAllNotes(o.base)] as const)),
+      ) as Record<DenomKey, string[]>,
+    enabled: treeSizes !== null,
+    staleTime: 15_000,
+  });
+  const ownCommitments = useMemo(() => new Set(storedNotes.map((n) => n.commitment)), [storedNotes]);
 
   const meTusdtBalance = meBalanceQuery.data ? BigInt(meBalanceQuery.data) : 0n;
   const noctisAccount = noctisAccountQuery.data;
@@ -823,7 +836,8 @@ export function ShieldConsole() {
                 <NoteVaultItem
                   key={note.id}
                   note={note}
-                  tree={noteTrees?.[note.denom as DenomKey]}
+                  leaves={leavesQuery.data?.[note.denom as DenomKey]}
+                  ownCommitments={ownCommitments}
                   minNoteSet={minNoteSet}
                   meAddress={meAddress}
                   noctisAddress={noctisAddress}

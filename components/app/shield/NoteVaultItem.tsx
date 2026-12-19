@@ -9,6 +9,7 @@ import {
   TxLink,
   TxStep,
   shortAddress,
+  useNow,
   type TxStepState,
 } from "@/components/app/ui";
 import { Square } from "@/components/arche/primitives/Square";
@@ -20,7 +21,7 @@ import {
 } from "@/lib/hooks/useNoctis";
 import { TUSDT } from "@/lib/noctis";
 import type { StoredNote } from "@/lib/notes-store";
-import type { TreeResponse } from "@/lib/types";
+import { spendBlockText, spendBlocks } from "@/lib/shield-guard";
 
 export type SpendReceipt = {
   kind: "balance" | "withdraw";
@@ -31,7 +32,9 @@ export type SpendReceipt = {
 
 export type NoteVaultItemProps = {
   note: StoredNote;
-  tree: TreeResponse | undefined;
+  /** Every leaf of this note's denomination tree; undefined while loading. */
+  leaves: readonly string[] | undefined;
+  ownCommitments: ReadonlySet<string>;
   minNoteSet: number;
   meAddress: string | null;
   noctisAddress: string | null;
@@ -66,7 +69,8 @@ function formatCreatedAt(ts: number): string {
 
 export function NoteVaultItem({
   note,
-  tree,
+  leaves,
+  ownCommitments,
   minNoteSet,
   meAddress,
   noctisAddress,
@@ -77,9 +81,9 @@ export function NoteVaultItem({
 }: NoteVaultItemProps) {
   const recipientInputId = useId();
   const [drawer, setDrawer] = useState<"none" | "balance" | "withdraw">("none");
-  const [customRecipient, setCustomRecipient] = useState<string | null>(null);
-  const recipient = customRecipient ?? meAddress ?? "";
+  const [recipient, setRecipient] = useState("");
   const [copiedCommitment, setCopiedCommitment] = useState(false);
+  const now = useNow();
 
   const [claimStep, setClaimStep] = useState<TxStepState>({ status: "idle" });
   const [claimStageDetail, setClaimStageDetail] = useState<string | undefined>(undefined);
@@ -98,8 +102,23 @@ export function NoteVaultItem({
 
   const denomStamp = formatNoteAmount(note.denom);
   const denomLabel = formatNoteDenom(note.denom);
-  const treeSize = tree?.size ?? 0;
-  const treeReady = tree !== undefined && treeSize >= minNoteSet;
+  const blocks =
+    leaves && now !== null
+      ? spendBlocks({ commitment: note.commitment, createdAt: note.createdAt, now, leaves, ownCommitments, minNoteSet })
+      : null;
+  const treeReady = blocks !== null && blocks.length === 0;
+  const blockNotice = blocks === null ? (
+    <span className="arche-mono text-[11px] text-app-muted">Checking the anonymity set…</span>
+  ) : blocks.length > 0 ? (
+    <ul className="arche-mono flex flex-col gap-[4px] border border-app-expired bg-app-expired/10 px-[10px] py-[8px] text-[11px] text-app-expired-ink">
+      {blocks.map((b) => (
+        <li key={b.reason} className="flex items-start gap-[6px]">
+          <Glyph name={b.reason === "delay" ? "clock" : "lock"} size={12} className="mt-[2px] shrink-0" />
+          {spendBlockText(b)}
+        </li>
+      ))}
+    </ul>
+  ) : null;
   const trimmedRecipient = recipient.trim();
   const recipientValid = /^me1[a-z0-9]{20,}$/.test(trimmedRecipient);
 
@@ -247,7 +266,13 @@ export function NoteVaultItem({
                         : "border-app-expired bg-app-expired/10 text-app-expired-ink"
                     }`}
                   >
-                    {treeReady ? "LIVE" : `${treeSize}/${minNoteSet}`}
+                    {treeReady
+                      ? "LIVE"
+                      : blocks?.[0]?.reason === "delay"
+                        ? `WAIT ${Math.ceil(blocks[0].waitMs / 1000)}s`
+                        : blocks === null
+                          ? "…"
+                          : "LOCKED"}
                   </span>
                 )}
 
@@ -364,6 +389,8 @@ export function NoteVaultItem({
               </div>
             )}
 
+            {blockNotice}
+
             <ol>
               <TxStep
                 index={1}
@@ -413,10 +440,10 @@ export function NoteVaultItem({
                 {meAddress && trimmedRecipient !== meAddress && (
                   <button
                     type="button"
-                    onClick={() => setCustomRecipient(meAddress)}
+                    onClick={() => setRecipient(meAddress)}
                     className="arche-mono app-link cursor-pointer text-[11px] text-arche-accent"
                   >
-                    Use connected
+                    Use my ME ID wallet
                   </button>
                 )}
               </div>
@@ -427,7 +454,7 @@ export function NoteVaultItem({
                 placeholder="me1..."
                 value={recipient}
                 disabled={shieldWithdraw.isPending}
-                onChange={(e) => setCustomRecipient(e.target.value)}
+                onChange={(e) => setRecipient(e.target.value)}
                 className="wl-field bg-white px-[12px] py-[9px] text-[13px] leading-[20px]"
               />
               {trimmedRecipient.length > 0 && !recipientValid && (
@@ -435,7 +462,16 @@ export function NoteVaultItem({
                   Valid me1… address required
                 </span>
               )}
+              <span
+                className={`arche-mono text-[11px] ${
+                  meAddress && trimmedRecipient === meAddress ? "text-app-expired-ink" : "text-app-muted"
+                }`}
+              >
+                A withdraw to the wallet that made the deposit links the two on chain.
+              </span>
             </div>
+
+            {blockNotice}
 
             <ol>
               <TxStep
