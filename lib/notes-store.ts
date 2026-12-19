@@ -94,11 +94,6 @@ export function loadNotes(storage = browserStorage()): StoredNote[] {
   }
 }
 
-/** Saves (inserts or updates by commitment/id) one shielded note in local storage. */
-export function saveNote(note: StoredNote): StoredNote[] {
-  return saveNotes([note]);
-}
-
 /** Saves multiple shielded notes atomically in local storage. A confirmed note never goes back to pending. */
 export function saveNotes(incoming: readonly StoredNote[], storage = browserStorage()): StoredNote[] {
   const existing = loadNotes(storage);
@@ -131,13 +126,6 @@ export function markNoteSpent(commitment: string, txHash?: string): StoredNote[]
       : n,
   );
   return persistNotes(updated, storage);
-}
-
-/** Deletes a note from the local vault by its `id`. */
-export function deleteNote(id: string): StoredNote[] {
-  const storage = browserStorage();
-  const filtered = loadNotes(storage).filter((n) => n.id !== id);
-  return persistNotes(filtered, storage);
 }
 
 /**
