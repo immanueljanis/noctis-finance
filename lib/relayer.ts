@@ -1,29 +1,8 @@
 import { RELAYER_URL } from "./deployment";
+import { RelayerError, type RelayerErrorCode } from "./errors";
 import type { ContractProof } from "./types";
 
-export type RelayerErrorCode =
-  | "INVALID_INPUT"
-  | "NOT_FOUND"
-  | "CONFLICT"
-  | "RATE_LIMITED"
-  | "CHAIN_REJECTED"
-  | "UPSTREAM_ERROR"
-  | "BUSY"
-  | "CONFIG_MISSING"
-  | "INTERNAL"
-  | "NETWORK_ERROR";
-
-export class RelayerError extends Error {
-  readonly code: RelayerErrorCode;
-  readonly status: number;
-
-  constructor(code: RelayerErrorCode, message: string, status = 0) {
-    super(message);
-    this.name = "RelayerError";
-    this.code = code;
-    this.status = status;
-  }
-}
+export { RelayerError, type RelayerErrorCode };
 
 export interface RelayerKeeperState {
   at?: string;
