@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createNoctisSigner, parseContractError } from "./chain";
 import { DEPLOYMENT, ME_CHAIN_INFO, type KeplrChainInfo } from "./deployment";
-import { IDENTITY_TEXT, deriveKeys } from "./noctis";
+import { IDENTITY_TEXT, deriveKeys, stableSignature } from "./noctis";
 import { getRelayerHealth } from "./relayer";
 
 const KEPLR_SESSION_KEY = "noctis_keplr_connected_v1";
@@ -191,12 +191,12 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
 
     setDeriving(true);
     try {
-      const sig = await window.keplr.signArbitrary(
-        DEPLOYMENT.chainId,
-        signerAddr,
-        IDENTITY_TEXT,
-      );
-      const keys = deriveKeys(sig.signature);
+      const keplr = window.keplr;
+      const signature = await stableSignature(async () => {
+        const sig = await keplr.signArbitrary(DEPLOYMENT.chainId, signerAddr, IDENTITY_TEXT);
+        return sig.signature;
+      });
+      const keys = deriveKeys(signature);
       const wallet = await DirectSecp256k1Wallet.fromKey(keys.accountKey, "me");
       const [{ address: derivedAddr }] = await wallet.getAccounts();
       const { identityFromKey } = await import("./zk");

@@ -29,6 +29,18 @@ export function deriveKeys(signatureBase64: string): DerivedKeys {
   return { semaphoreKey: derive("semaphore"), accountKey: derive("account") };
 }
 
+/**
+ * Asks the wallet for the `IDENTITY_TEXT` signature twice and returns it only when both match.
+ * A wallet whose signature changes would derive a different account each time and lock the person out,
+ * because the DID and the account nullifier are single-use.
+ */
+export async function stableSignature(sign: () => Promise<string>): Promise<string> {
+  const first = await sign();
+  const second = await sign();
+  if (first !== second) throw new Error("This wallet cannot recover a Noctis account. Use Keplr.");
+  return first;
+}
+
 /** The amino sign doc that Keplr `signArbitrary` signs for arbitrary data. Scripts use it to act like Keplr. */
 export function adr36SignDoc(signer: string, data: string): StdSignDoc {
   return {
