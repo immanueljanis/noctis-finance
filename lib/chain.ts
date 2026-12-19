@@ -1,9 +1,7 @@
 import { CosmWasmClient, SigningCosmWasmClient } from "@cosmjs/cosmwasm-stargate";
-import { toUtf8 } from "@cosmjs/encoding";
-import { DirectSecp256k1Wallet, type EncodeObject } from "@cosmjs/proto-signing";
-import { GasPrice, calculateFee, type StdFee } from "@cosmjs/stargate";
-import { TxRaw } from "cosmjs-types/cosmos/tx/v1beta1/tx";
-import { MsgExecuteContract } from "cosmjs-types/cosmwasm/wasm/v1/tx";
+import { DirectSecp256k1Wallet } from "@cosmjs/proto-signing";
+import { GasPrice, calculateFee } from "@cosmjs/stargate";
+import { signAndBroadcast, type TxOptions, type TxResult } from "./broadcast";
 import { DEPLOYMENT } from "./deployment";
 import { grantedFee } from "./fee";
 import { snapshotTree, type TreeSnapshot } from "./tree";
@@ -52,13 +50,6 @@ export interface MerchantResponse {
   name: string;
 }
 
-/** `alreadyDone` marks a retry whose earlier tx landed with a lost answer; then `txHash` is empty. */
-export interface TxResult {
-  txHash: string;
-  height?: number;
-  gasUsed?: number;
-  alreadyDone?: boolean;
-}
 
 export interface NoctisSignerBundle {
   address: string;
@@ -66,8 +57,6 @@ export interface NoctisSignerBundle {
   client: SigningCosmWasmClient;
 }
 
-const EXECUTE_TYPE_URL = "/cosmwasm.wasm.v1.MsgExecuteContract";
-const GAS_MARGIN = 1.3;
 
 let readClientPromise: Promise<CosmWasmClient> | null = null;
 
@@ -227,6 +216,12 @@ export function queryIsRegistered(address: string): Promise<boolean> {
   return queryNoctis<boolean>({ is_registered: { address } });
 }
 
+/** True when the tx with this hash is in a block and failed; false when it succeeded or is not found yet. */
+export async function txFailed(txHash: string): Promise<boolean> {
+  const tx = await (await getReadClient()).getTx(txHash);
+  return tx !== null && tx.code !== 0;
+}
+
 export function queryNullifierUsed(nullifier: string | bigint): Promise<boolean> {
   return queryNoctis<boolean>({ nullifier_used: { nullifier: nullifier.toString() } });
 }
@@ -260,52 +255,6 @@ export async function createNoctisSigner(
   return { address, wallet, client };
 }
 
-/** Builds a `MsgExecuteContract` `EncodeObject` with zero native funds. */
-export function buildExecuteMsg(
-  sender: string,
-  contract: string,
-  msg: Record<string, unknown>,
-): EncodeObject {
-  return {
-    typeUrl: EXECUTE_TYPE_URL,
-    value: MsgExecuteContract.fromPartial({
-      sender,
-      contract,
-      msg: toUtf8(JSON.stringify(msg)),
-      funds: [],
-    }),
-  };
-}
-
-/** `beforeBroadcast` runs after the signature and before the tx leaves the browser. */
-export interface TxOptions {
-  memo?: string;
-  beforeBroadcast?: () => void;
-}
-
-async function signAndBroadcast(
-  client: SigningCosmWasmClient,
-  sender: string,
-  contract: string,
-  msg: Record<string, unknown>,
-  feeFor: (gas: number) => StdFee,
-  opts: TxOptions,
-): Promise<TxResult> {
-  const memo = opts.memo ?? "";
-  const encodeMsg = buildExecuteMsg(sender, contract, msg);
-  const simGas = await client.simulate(sender, [encodeMsg], memo);
-  const signed = await client.sign(sender, [encodeMsg], feeFor(simGas * GAS_MARGIN), memo);
-  opts.beforeBroadcast?.();
-  const res = await client.broadcastTx(TxRaw.encode(signed).finish());
-  if (res.code !== 0) {
-    throw new Error(res.rawLog || `Transaction ${res.transactionHash} failed with code ${res.code}`);
-  }
-  return {
-    txHash: res.transactionHash,
-    height: res.height,
-    gasUsed: Number(res.gasUsed),
-  };
-}
 
 /** Executes a contract message from the ME ID wallet, which pays its own fee: simulate, sign, then broadcast. */
 export function executeContract(
@@ -335,3 +284,4 @@ export function executeAsNoctis(
 }
 
 export { parseContractError } from "./errors";
+export type { TxOptions, TxResult } from "./broadcast";

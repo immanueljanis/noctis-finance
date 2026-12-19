@@ -24,12 +24,23 @@ export class RelayerError extends Error {
   }
 }
 
+/**
+ * A tx that changed nothing on chain: the node refused it at CheckTx, or it failed in its block. Its effects,
+ * such as new note commitments, never happened, so anything saved for it can go.
+ */
+export class TxNotApplied extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TxNotApplied";
+  }
+}
+
 /** What a spend or an account open returns when an earlier tx, whose answer was lost, already did the work. */
 export const ALREADY_DONE = { txHash: "", alreadyDone: true } as const;
 
 /**
  * Runs `attempt`. A lost answer (timeout, restart) can hide a tx that landed, and its retry then fails with
- * NullifierUsed or AccountExists. On those two errors only, `confirm` reads the chain: when it shows the work done,
+ * NullifierUsed, AccountExists or DuplicateOrder. On those errors only, `confirm` reads the chain: when it shows the work done,
  * this returns ALREADY_DONE; otherwise the original error stands.
  */
 export async function unlessAlreadyDone<T>(
@@ -40,7 +51,7 @@ export async function unlessAlreadyDone<T>(
     return await attempt();
   } catch (err) {
     const text = err instanceof Error ? err.message : String(err);
-    if (/NullifierUsed|AccountExists/.test(text) && (await confirm().catch(() => false))) return ALREADY_DONE;
+    if (/NullifierUsed|AccountExists|DuplicateOrder/.test(text) && (await confirm().catch(() => false))) return ALREADY_DONE;
     throw err;
   }
 }
@@ -58,6 +69,10 @@ export function parseContractError(err: unknown): string {
   }
   if (/fee-grant not found/i.test(raw)) {
     return "No active gas fee grant for this anonymous account. Request a fee grant from the relayer first.";
+  }
+  const sent = /Transaction with ID (\w+) was submitted but was not yet found on the chain/.exec(raw);
+  if (sent) {
+    return `The tx ${sent[1]} was sent but is not in a block yet. Check your balance and plans before you try again.`;
   }
   if (/account sequence mismatch/i.test(raw)) {
     return "A previous transaction is still confirming. Wait a few seconds and try again.";

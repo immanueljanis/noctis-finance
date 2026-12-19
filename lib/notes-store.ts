@@ -1,6 +1,7 @@
 "use client";
 
 import { Identity } from "@semaphore-protocol/identity";
+import { TxNotApplied } from "./errors.ts";
 import { NOTE_DENOMS } from "./noctis.ts";
 
 export const NOTES_STORAGE_KEY = "noctis_notes_v1";
@@ -129,20 +130,41 @@ export function markNoteSpent(commitment: string, txHash?: string): StoredNote[]
 }
 
 /**
- * Runs `broadcast` and saves the new note secrets as pending when it calls `beforeBroadcast`, after the signature
- * and before the tx leaves the browser, so a lost answer or a closed tab never loses a secret. A refused signature
- * saves nothing. A failed broadcast keeps the notes pending: the tx may still land, and `confirmNotes` settles that
- * from the chain leaves.
+ * Runs `broadcast` and saves the new note secrets as pending when it calls `beforeBroadcast` with the signed tx hash,
+ * after the signature and before the tx leaves the browser, so a lost answer or a closed tab never loses a secret.
+ * `createdAt` becomes the broadcast time, so the spend delay starts when the deposit goes out, not when a wallet prompt
+ * opened. A refused signature saves nothing. A TxNotApplied drops the notes, because their commitments never landed.
+ * Any other failure keeps them pending: the tx may still land, and `confirmNotes` or `dropNotesOfTx` settles that.
  */
 export async function broadcastWithPendingNotes<T extends { txHash: string }>(
   notes: readonly StoredNote[],
-  broadcast: (beforeBroadcast: () => void) => Promise<T>,
+  broadcast: (beforeBroadcast: (txHash: string) => void) => Promise<T>,
   storage = browserStorage(),
 ): Promise<T & { notes: StoredNote[] }> {
-  const tx = await broadcast(() => saveNotes(notes.map((n) => ({ ...n, status: "pending" })), storage));
-  const stored = notes.map((n): StoredNote => ({ ...n, status: "pending", depositTx: tx.txHash }));
-  saveNotes(stored, storage);
-  return { ...tx, notes: stored };
+  let stored: StoredNote[] = [];
+  try {
+    const tx = await broadcast((txHash) => {
+      const createdAt = Date.now();
+      stored = notes.map((n): StoredNote => ({ ...n, createdAt, status: "pending", depositTx: txHash }));
+      saveNotes(stored, storage);
+    });
+    if (stored.length === 0) {
+      stored = notes.map((n): StoredNote => ({ ...n, status: "pending", depositTx: tx.txHash }));
+      saveNotes(stored, storage);
+    }
+    return { ...tx, notes: stored };
+  } catch (err) {
+    if (err instanceof TxNotApplied && stored.length > 0) dropNotesOfTx(stored[0].depositTx ?? "", storage);
+    throw err;
+  }
+}
+
+/** Removes the pending notes of a tx that changed nothing on chain. A confirmed note is never removed. */
+export function dropNotesOfTx(txHash: string, storage = browserStorage()): StoredNote[] {
+  const failed = (n: StoredNote) => n.status === "pending" && n.depositTx === txHash;
+  const notes = loadNotes(storage);
+  if (!txHash || !notes.some(failed)) return notes;
+  return persistNotes(notes.filter((n) => !failed(n)), storage);
 }
 
 /** Marks pending notes of `denom` confirmed when the chain's note leaves hold their commitment. */

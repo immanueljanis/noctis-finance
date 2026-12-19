@@ -42,3 +42,12 @@ test("an empty tree needs no leaves read", async () => {
   assert.deepEqual(await snapshotTree(readTree, readPage), { root: "root-0", leaves: [] });
   assert.equal(chain.pageCalls, 0);
 });
+
+test("a leaves read that ends before the tree size fails instead of proving on a partial tree", async () => {
+  const readTree = async () => ({ root: "root-3", size: 3, depth: 20 });
+  const shortPages = async (startAfter: number | undefined) => (startAfter === undefined ? ["1", "2"] : []);
+
+  await assert.rejects(snapshotTree(readTree, shortPages), {
+    message: "The chain gave 2 of 3 tree leaves. Try again.",
+  });
+});

@@ -19,7 +19,7 @@ export async function snapshotTree(
   const leaves: string[] = [];
   while (leaves.length < size) {
     const page = await readPage(leaves.length === 0 ? undefined : leaves.length - 1, pageLimit);
-    if (page.length === 0) break;
+    if (page.length === 0) throw new Error(`The chain gave ${leaves.length} of ${size} tree leaves. Try again.`);
     leaves.push(...page);
   }
   return { root, leaves: leaves.slice(0, size) };

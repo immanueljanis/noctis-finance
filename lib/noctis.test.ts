@@ -32,3 +32,9 @@ test("the identity signature is asked twice and must repeat", async () => {
     message: "This wallet cannot recover a Noctis account. Use Keplr.",
   });
 });
+
+test("an amount that is not a whole number of base units shows a dash", () => {
+  assert.equal(formatMec("not-a-number"), "—");
+  assert.equal(formatMec("1.5"), "—");
+  assert.equal(formatTusdt(""), "—");
+});

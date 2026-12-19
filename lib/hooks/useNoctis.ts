@@ -14,6 +14,7 @@ import {
   queryMerchants,
   queryNoteTree,
   queryNullifierUsed,
+  queryOrder,
   queryOpenPlans,
   queryPlans,
   queryPool,
@@ -22,6 +23,7 @@ import {
   queryTusdtBalance,
   readMemberTree,
   readNoteTree,
+  txFailed,
   type TxOptions,
   type TxResult,
 } from "../chain";
@@ -36,6 +38,7 @@ import {
   broadcastWithPendingNotes,
   confirmNotes,
   createNoteSecret,
+  dropNotesOfTx,
   loadNotes,
   markNoteSpent,
   restoreNoteIdentity,
@@ -291,11 +294,18 @@ function subscribeNotesStore(onStoreChange: () => void): () => void {
   return subscribeNotes(() => onStoreChange());
 }
 
-/** Confirms each pending vault note whose commitment is now a leaf of its note tree. */
+/**
+ * Settles pending vault notes: a note whose commitment is now a leaf of its tree is confirmed, and the notes of a tx
+ * that is in a block but failed are dropped. A note whose tx is not found yet stays pending, because it may still land.
+ */
 async function confirmPendingNotes(): Promise<void> {
-  const denoms = new Set(loadNotes().filter((n) => n.status === "pending").map((n) => n.denom));
-  for (const denom of denoms) {
+  const pending = loadNotes().filter((n) => n.status === "pending");
+  for (const denom of new Set(pending.map((n) => n.denom))) {
     confirmNotes(denom, (await readNoteTree(denom)).leaves);
+  }
+  const stillPending = loadNotes().filter((n) => n.status === "pending" && n.depositTx);
+  for (const txHash of new Set(stillPending.map((n) => n.depositTx as string))) {
+    if (await txFailed(txHash)) dropNotesOfTx(txHash);
   }
 }
 
@@ -489,10 +499,14 @@ export function useCheckout() {
   const { noctisAddress, asNoctis } = useSigners();
   return useTxMutation<TxResult, { merchant: string; orderId: string; price: string | bigint; tenor: number }>(
     ({ merchant, orderId, price, tenor }) =>
-      asNoctis(
-        DEPLOYMENT.contracts.noctis,
-        { checkout: { merchant, order_id: orderId, price: price.toString(), tenor } },
-        { memo: "noctis checkout" },
+      unlessAlreadyDone(
+        () =>
+          asNoctis(
+            DEPLOYMENT.contracts.noctis,
+            { checkout: { merchant, order_id: orderId, price: price.toString(), tenor } },
+            { memo: "noctis checkout" },
+          ),
+        async () => (await queryOrder(merchant, orderId))?.account === noctisAddress,
       ),
     () => [...creditKeys(noctisAddress), ["noctis", "tusdtBalance"]],
   );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALREADY_DONE, RelayerError, parseContractError, unlessAlreadyDone } from "./errors.ts";
+import { ALREADY_DONE, RelayerError, TxNotApplied, parseContractError, unlessAlreadyDone } from "./errors.ts";
 
 const simulateFailure = (contractError: string) =>
   new Error(
@@ -78,4 +78,36 @@ test("other errors and successes never read the chain", async () => {
   );
   assert.deepEqual(await unlessAlreadyDone(async () => ({ txHash: "EF56" }), confirm), { txHash: "EF56" });
   assert.equal(reads, 0);
+});
+
+test("a checkout retry that hits DuplicateOrder is already done when the order is this account's plan", async () => {
+  const result = await unlessAlreadyDone(
+    async () => {
+      throw simulateFailure("DuplicateOrder");
+    },
+    async () => true,
+  );
+  assert.deepEqual(result, ALREADY_DONE);
+  const original = simulateFailure("DuplicateOrder");
+  await assert.rejects(
+    unlessAlreadyDone(async () => {
+      throw original;
+    }, async () => false),
+    (err) => err === original,
+  );
+});
+
+test("a tx that timed out after the broadcast says it was sent and asks to check before a retry", () => {
+  const timeout = new Error(
+    "Transaction with ID 9F2C was submitted but was not yet found on the chain. You might want to check later. There was a wait of 60 seconds.",
+  );
+  assert.equal(
+    parseContractError(timeout),
+    "The tx 9F2C was sent but is not in a block yet. Check your balance and plans before you try again.",
+  );
+});
+
+test("a refusal at CheckTx and a failure in the block both mean the tx changed nothing", () => {
+  assert.equal(new TxNotApplied("out of gas").message, "out of gas");
+  assert.ok(new TxNotApplied("x") instanceof Error);
 });

@@ -56,7 +56,9 @@ export function adr36SignDoc(signer: string, data: string): StdSignDoc {
 /** MEC base units (umec) per MEC: MEC has 8 decimals. */
 export const UMEC = 100_000_000n;
 
+/** Shows "—" for a value that is not a whole number of base units, so bad data from a server cannot break a render. */
 function formatUnits(amount: string | bigint, decimals: number, digits: number): string {
+  if (typeof amount === "string" && !/^\d+$/.test(amount)) return "—";
   const v = BigInt(amount);
   const one = 10n ** BigInt(decimals);
   const frac = (v % one).toString().padStart(decimals, "0").slice(0, digits);
