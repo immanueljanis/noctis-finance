@@ -276,7 +276,7 @@ export const FAQ = {
     {
       question: "Why require ME ID KYC level 2?",
       answer:
-        "One verified ME ID opens exactly one account, kept apart from your ME ID wallet. On testnet, ME IDs are self-issued.",
+        "One verified ME ID opens exactly one account, kept apart from your ME ID wallet.",
       pills: ["KYC L2+"],
     },
     {
