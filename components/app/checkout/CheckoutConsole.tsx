@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActionButton,
-  AddressName,
   Badge,
   Countdown,
   Glyph,
@@ -27,14 +26,12 @@ import {
   useAccount,
   useBorrow,
   useCheckout,
-  useMarkDefault,
   useMerchants,
-  useOpenPlans,
   usePayInstallment,
   usePlans,
   useProtocolConfig,
 } from "@/lib/hooks/useNoctis";
-import { formatTusdt, nextUnpaid, parseTusdt, type Plan } from "@/lib/noctis";
+import { formatTusdt, parseTusdt, type Plan } from "@/lib/noctis";
 import { useNoctisWallet } from "@/lib/wallet";
 
 const FALLBACK_PAYLATER_FEES = [
@@ -126,7 +123,6 @@ export function CheckoutConsole() {
   const { meAddress, noctisAddress, deriving, deriveIdentity } = useNoctisWallet();
   const account = useAccount(noctisAddress);
   const plans = usePlans(noctisAddress);
-  const openPlans = useOpenPlans();
   const merchants = useMerchants();
   const config = useProtocolConfig();
   const nowMs = useNow();
@@ -134,7 +130,6 @@ export function CheckoutConsole() {
   const checkoutMut = useCheckout();
   const borrowMut = useBorrow();
   const payInstMut = usePayInstallment();
-  const markDefaultMut = useMarkDefault();
 
   const [tab, setTab] = useState<"paylater" | "cash">("paylater");
 
@@ -155,10 +150,6 @@ export function CheckoutConsole() {
   const [payingPlanId, setPayingPlanId] = useState<number | null>(null);
   const [planFilter, setPlanFilter] = useState<"all" | "open" | "default" | "paid">("all");
   const [expandedPlans, setExpandedPlans] = useState<Record<number, boolean>>({});
-
-  // Default enforcement state
-  const [defaultTarget, setDefaultTarget] = useState<string>("");
-  const [defaultState, setDefaultState] = useState<TxStepState>({ status: "idle" });
 
   // Auto-select first merchant once loaded
   useEffect(() => {
@@ -374,22 +365,6 @@ export function CheckoutConsole() {
     }
   };
 
-  const handleMarkDefault = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const target = defaultTarget.trim();
-    if (!target) return;
-    setDefaultState({ status: "mining" });
-    try {
-      const res = await markDefaultMut.mutateAsync({ account: target });
-      setDefaultState({ status: "done", hash: res.txHash });
-    } catch (err) {
-      setDefaultState({
-        status: "failed",
-        message: err instanceof Error ? err.message : "Mark default failed.",
-      });
-    }
-  };
-
   const myPlans = useMemo(() => {
     const list = [...(plans.data ?? [])];
     const rank: Record<Plan["status"], number> = { default: 0, open: 1, paid: 2 };
@@ -402,26 +377,6 @@ export function CheckoutConsole() {
     () => (plans.data ?? []).filter((p) => p.status === "open" || p.status === "default").length,
     [plans.data],
   );
-
-  // Overdue accounts from openPlans (past due + grace)
-  const overdueAccounts = useMemo(() => {
-    const nowSec = nowMs !== null ? Math.floor(nowMs / 1_000) : null;
-    if (nowSec === null) return [];
-    const seen = new Map<string, { account: string; planId: number; overdueBySec: number }>();
-    for (const plan of openPlans.data ?? []) {
-      const unpaid = nextUnpaid(plan);
-      if (!unpaid) continue;
-      const deadline = unpaid.due + graceSeconds;
-      if (nowSec > deadline && !seen.has(plan.account)) {
-        seen.set(plan.account, {
-          account: plan.account,
-          planId: plan.id,
-          overdueBySec: nowSec - deadline,
-        });
-      }
-    }
-    return Array.from(seen.values());
-  }, [openPlans.data, nowMs, graceSeconds]);
 
   const monthMin = Math.round(monthSeconds / 60);
   const graceMin = Math.round(graceSeconds / 60);
@@ -1205,87 +1160,6 @@ export function CheckoutConsole() {
         )}
       </Panel>
 
-      {/* Default Tool (compact bottom bar) */}
-      <Panel
-        eyebrow="Enforcement"
-        title="Default tool"
-        aside={
-          <Badge tone={overdueAccounts.length > 0 ? "alert" : "neutral"}>
-            {overdueAccounts.length} overdue
-          </Badge>
-        }
-      >
-        <div className="flex flex-col gap-[12px]">
-          <div className="flex flex-wrap items-center justify-between gap-[12px]">
-            <div className="flex flex-wrap items-center gap-[8px]">
-              {overdueAccounts.length === 0 ? (
-                <span className="arche-mono inline-flex items-center gap-[6px] text-[12px] text-app-muted">
-                  <Glyph name="check" size={13} className="text-arche-accent" />
-                  <span>0 overdue accounts (grace {graceMin}m)</span>
-                </span>
-              ) : (
-                overdueAccounts.map((item) => {
-                  const selected = defaultTarget === item.account;
-                  return (
-                    <button
-                      key={item.account}
-                      type="button"
-                      onClick={() => setDefaultTarget(item.account)}
-                      className={`app-focus arche-mono inline-flex cursor-pointer items-center gap-[6px] border px-[10px] py-[6px] text-[11px] transition-colors ${
-                        selected
-                          ? "border-app-alert bg-app-alert text-white"
-                          : "border-dashed border-app-alert bg-white text-app-alert hover:bg-app-alert/10"
-                      }`}
-                    >
-                      <Glyph name="alert" size={12} />
-                      <AddressName
-                        address={item.account}
-                        head={6}
-                        tail={4}
-                        link={false}
-                        copyable={false}
-                        className={selected ? "text-white" : "text-app-alert"}
-                      />
-                      <span className="opacity-80">#{item.planId} · {item.overdueBySec}s</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            <form onSubmit={(e) => void handleMarkDefault(e)} className="flex flex-wrap items-center gap-[8px]">
-              <input
-                id="default-target"
-                type="text"
-                aria-label="Overdue anonymous account address"
-                value={defaultTarget}
-                onChange={(e) => setDefaultTarget(e.target.value)}
-                placeholder="me1..."
-                className="wl-field h-[40px] w-[220px] px-[12px] text-[12px] phone:w-full"
-              />
-              <ActionButton
-                type="submit"
-                tone="primary"
-                size="small"
-                className="h-[40px]! px-[16px]! pt-[9px]!"
-                label={markDefaultMut.isPending ? "Marking…" : "Mark Default"}
-                hoverLabel="Execute"
-                disabled={
-                  markDefaultMut.isPending ||
-                  !defaultTarget.trim() ||
-                  (!meAddress && !noctisAddress)
-                }
-              />
-            </form>
-          </div>
-
-          {defaultState.status !== "idle" && (
-            <ol>
-              <TxStep index={1} label="mark_default" state={defaultState} />
-            </ol>
-          )}
-        </div>
-      </Panel>
     </div>
   );
 }

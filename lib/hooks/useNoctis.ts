@@ -629,60 +629,6 @@ export function usePayInstallment() {
   });
 }
 
-/** Permissionlessly marks an overdue account in default (signed by ME ID or Noctis wallet). */
-export function useMarkDefault() {
-  const qc = useQueryClient();
-  const { meAddress, noctisAddress, relayerAddress, getMeClient, getNoctisClient } =
-    useNoctisWallet();
-
-  return useMutation<
-    TxResult,
-    Error,
-    { account: string; signer?: "me" | "noctis" }
-  >({
-    mutationFn: async ({ account, signer }) => {
-      try {
-        const useNoctis =
-          signer === "noctis" || (!meAddress && Boolean(noctisAddress));
-        if (useNoctis) {
-          if (!noctisAddress) {
-            throw new Error("Derive your anonymous Noctis identity or connect Keplr first.");
-          }
-          const client = await getNoctisClient();
-          return await executeContract(
-            client,
-            noctisAddress,
-            DEPLOYMENT.contracts.noctis,
-            { mark_default: { account } },
-            { granter: relayerAddress ?? undefined, memo: "noctis mark default" },
-          );
-        }
-        if (!meAddress) {
-          throw new Error("Connect your ME ID wallet in Keplr first.");
-        }
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.noctis,
-          { mark_default: { account } },
-          { memo: "noctis mark default" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: (_res, vars) => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(vars.account) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.plans(vars.account) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.openPlans() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.pool() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
-}
-
 /** Deposits tUSDT into the lender liquidity pool using the ME ID wallet. */
 export function usePoolDeposit() {
   const qc = useQueryClient();
