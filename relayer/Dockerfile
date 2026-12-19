@@ -1,4 +1,4 @@
-# Build context: the repository root. Easypanel: Dockerfile path relayer/Dockerfile, port 8790.
+# Build context: the repository root. Railway: RAILWAY_DOCKERFILE_PATH=relayer/Dockerfile, port 8790.
 FROM node:24-slim AS deps
 RUN npm install -g pnpm@11.3.0
 WORKDIR /src

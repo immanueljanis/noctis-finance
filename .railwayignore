@@ -1,0 +1,17 @@
+# The backend image needs only package.json, pnpm files, relayer/, lib/types.ts and deployments/testnet.json.
+**/node_modules
+.next
+.env*
+.vercel
+.claude
+.impeccable
+.secrets
+artifacts
+contracts
+app
+components
+public
+scripts
+*.tsbuildinfo
+PRODUCT.md
+DESIGN.md
