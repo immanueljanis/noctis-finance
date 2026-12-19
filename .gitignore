@@ -51,3 +51,6 @@ DESIGN.md
 # build output and generated files
 target/
 deployments/testnet.partial.json
+
+# agent worktrees
+.claude/worktrees/
