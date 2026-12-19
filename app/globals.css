@@ -5,6 +5,8 @@
 @custom-variant phone (@media (max-width: 809.98px));
 @custom-variant t-tablet (@media (min-width: 810px) and (max-width: 1199px));
 @custom-variant t-phone (@media (max-width: 809px));
+/* Landing only: the desktop layout runs fluid from 1024px, so its tablet band ends there. */
+@custom-variant arche-tablet (@media (min-width: 810px) and (max-width: 1023.98px));
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
@@ -378,7 +380,7 @@ a:focus-visible {
       0 6.38265px 31.9133px -2.8125px rgb(0 0 0 / 0.18),
       0 20px 100px -3.75px rgb(0 0 0 / 0.08);
   }
-  @media (min-width: 810px) and (max-width: 1439.98px) {
+  @media (min-width: 810px) and (max-width: 1023.98px) {
     .arche-ops-border::after {
       border-top-width: 0;
       border-left-width: 1px;

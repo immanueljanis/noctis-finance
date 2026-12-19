@@ -10,7 +10,7 @@ export function Faq() {
     <section
       id="faq"
       data-arche="FAQ Section"
-      className="arche-border-t relative flex w-full scroll-mt-[100px] flex-col items-center overflow-x-clip px-[30px] pb-[96px] tablet:pb-[72px] phone:scroll-mt-0 phone:px-[15px] phone:pb-[56px]"
+      className="arche-border-t relative flex w-full scroll-mt-[100px] flex-col items-center overflow-x-clip px-[30px] pb-[96px] arche-tablet:pb-[72px] phone:scroll-mt-0 phone:px-[15px] phone:pb-[56px]"
     >
       <Reveal
         delay={0.1}
@@ -19,7 +19,7 @@ export function Faq() {
       >
         <div
           data-arche="Text"
-          className="flex flex-col gap-[16px] pt-[48px] tablet:pt-[32px] phone:pt-[28px]"
+          className="flex flex-col gap-[16px] pt-[48px] arche-tablet:pt-[32px] phone:pt-[28px]"
         >
           <Eyebrow text={FAQ.eyebrow} />
           <TextReveal as="h2" text={FAQ.title} preset="heading" className="arche-h2 text-black" />

@@ -57,7 +57,7 @@ export function LiveMetricSkeleton({ variant = "strip" }: { variant?: "strip" | 
   return (
     <div
       data-arche="Live Metric"
-      className="relative flex w-full items-center justify-between gap-[20px] bg-arche-bg/85 px-[24px] py-[14px] tablet:flex-wrap phone:flex-col phone:items-start phone:gap-[10px] phone:px-[14px] phone:py-[12px]"
+      className="relative flex w-full items-center justify-between gap-[20px] bg-arche-bg/85 px-[24px] py-[14px] arche-tablet:flex-wrap phone:flex-col phone:items-start phone:gap-[10px] phone:px-[14px] phone:py-[12px]"
     >
       <Square />
       <span className="arche-eyebrow flex items-center gap-[8px] text-black uppercase">
@@ -99,7 +99,7 @@ export function LiveMetric({
     <div
       data-arche="Live Metric"
       aria-live="polite"
-      className={`relative flex w-full items-center justify-between gap-[20px] bg-arche-bg/85 px-[24px] py-[14px] tablet:flex-wrap phone:flex-col phone:items-start phone:gap-[10px] phone:px-[14px] phone:py-[12px] ${className}`}
+      className={`relative flex w-full items-center justify-between gap-[20px] bg-arche-bg/85 px-[24px] py-[14px] arche-tablet:flex-wrap phone:flex-col phone:items-start phone:gap-[10px] phone:px-[14px] phone:py-[12px] ${className}`}
     >
       <Square />
       <div className="relative flex items-center gap-[10px]">

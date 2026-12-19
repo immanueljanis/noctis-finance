@@ -11,7 +11,7 @@ export function Manifesto() {
     <section
       id="manifesto"
       data-arche="Manifesto Section"
-      className="relative isolate flex w-full flex-col items-center justify-center overflow-hidden px-[30px] py-[104px] tablet:py-[80px] phone:px-[15px] phone:py-[72px]"
+      className="relative isolate flex w-full flex-col items-center justify-center overflow-hidden px-[30px] py-[104px] arche-tablet:py-[80px] phone:px-[15px] phone:py-[72px]"
     >
       <div
         data-arche="Background Image"
@@ -38,11 +38,11 @@ export function Manifesto() {
       </div>
       <div
         data-arche="Content"
-        className="relative z-[1] flex w-[1335px] max-w-full shrink-0 flex-col items-center gap-[52px] tablet:gap-[40px] phone:gap-[32px]"
+        className="relative z-[1] flex w-[1335px] max-w-full shrink-0 flex-col items-center gap-[52px] arche-tablet:gap-[40px] phone:gap-[32px]"
       >
         <div data-arche="Content" className="flex w-full flex-col items-center gap-[18px]">
           <Eyebrow text={MANIFESTO.eyebrow} mode="static" />
-          <h2 className="arche-h2 w-[780px] max-w-full text-center text-black tablet:w-[540px] phone:w-[320px]">
+          <h2 className="arche-h2 w-[780px] max-w-full text-center text-black arche-tablet:w-[540px] phone:w-[320px]">
             {MANIFESTO.title}
           </h2>
         </div>

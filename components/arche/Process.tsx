@@ -10,7 +10,7 @@ export function Process() {
     <section
       id="process"
       data-arche="Process Section"
-      className="relative z-[1] flex h-auto w-full scroll-mt-[100px] flex-col items-center gap-[36px] overflow-x-clip px-[30px] py-[96px] tablet:gap-[28px] tablet:py-[72px] phone:gap-[24px] phone:px-[15px] phone:py-[56px]"
+      className="relative z-[1] flex h-auto w-full scroll-mt-[100px] flex-col items-center gap-[36px] overflow-x-clip px-[30px] py-[96px] arche-tablet:gap-[28px] arche-tablet:py-[72px] phone:gap-[24px] phone:px-[15px] phone:py-[56px]"
     >
       <div data-arche="Background Image" className="pointer-events-none absolute inset-0 flex flex-col">
         <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -29,7 +29,7 @@ export function Process() {
       </div>
       <div
         data-arche="Content"
-        className="arche-shadow-process relative flex w-[640px] max-w-full shrink-0 flex-col items-stretch bg-arche-bg/92 p-[36px] backdrop-blur-[2px] tablet:w-[580px] tablet:p-[28px] phone:w-full phone:p-[20px]"
+        className="arche-shadow-process relative flex w-[640px] max-w-full shrink-0 flex-col items-stretch bg-arche-bg/92 p-[36px] backdrop-blur-[2px] arche-tablet:w-[580px] arche-tablet:p-[28px] phone:w-full phone:p-[20px]"
       >
         <Square />
         <div className="relative flex flex-col divide-y divide-dashed divide-arche-line">

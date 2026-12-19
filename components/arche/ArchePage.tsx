@@ -13,7 +13,7 @@ import { Team } from "./Team";
 
 export function ArchePage() {
   return (
-    <div className="mx-auto flex w-[1440px] flex-col tablet:w-[810px] phone:w-[390px]">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col">
       <SmoothScroll />
       <Navbar />
       <main data-arche="Main" className="arche-rails relative flex w-full flex-col">

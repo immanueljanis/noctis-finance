@@ -14,7 +14,7 @@ type ButtonProps = {
 
 const VARIANTS: Record<ButtonVariant, { box: string; text: string; gap: string; roll: string; primary: boolean }> = {
   primaryNav: {
-    box: "h-[45px] w-[130px] tablet:w-[140px] phone:w-[140px] pt-[12px]",
+    box: "h-[45px] w-[130px] arche-tablet:w-[140px] pt-[12px]",
     text: "text-[14px] leading-[22px] capitalize text-white",
     gap: "gap-[8px]",
     roll: "-31px",

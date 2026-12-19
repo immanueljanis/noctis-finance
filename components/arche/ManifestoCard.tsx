@@ -24,10 +24,10 @@ function XMark() {
 
 export function ManifestoCard() {
   return (
-    <Reveal name="Manifesto Card" className="w-full max-w-[468px] shrink-0 tablet:max-w-[410px] phone:max-w-[360px]">
+    <Reveal name="Manifesto Card" className="w-full max-w-[468px] shrink-0 arche-tablet:max-w-[410px] phone:max-w-[360px]">
       <LoadFade
         kind="spring"
-        className="arche-hover arche-shadow-manifesto relative flex w-full flex-col justify-between gap-[28px] bg-arche-accent p-[36px] tablet:gap-[22px] tablet:p-[30px] phone:gap-[20px] phone:p-[24px]"
+        className="arche-hover arche-shadow-manifesto relative flex w-full flex-col justify-between gap-[28px] bg-arche-accent p-[36px] arche-tablet:gap-[22px] arche-tablet:p-[30px] phone:gap-[20px] phone:p-[24px]"
       >
         <span className="pointer-events-none absolute inset-[14px] z-[6] opacity-80">
           <Square tone="white" />

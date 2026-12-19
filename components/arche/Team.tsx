@@ -8,11 +8,11 @@ export function Team() {
     <section
       id="team"
       data-arche="Team Section"
-      className="relative flex w-full flex-col overflow-x-clip py-[96px] tablet:py-[72px] phone:py-[56px]"
+      className="relative flex w-full flex-col overflow-x-clip py-[96px] arche-tablet:py-[72px] phone:py-[56px]"
     >
       <div
         data-arche="Content"
-        className="arche-border-t relative isolate flex flex-col items-center gap-[32px] px-[30px] pt-[48px] pb-[56px] tablet:pt-[32px] tablet:pb-[40px] phone:gap-[24px] phone:px-[15px] phone:pt-[28px] phone:pb-[32px]"
+        className="arche-border-t relative isolate flex flex-col items-center gap-[32px] px-[30px] pt-[48px] pb-[56px] arche-tablet:pt-[32px] arche-tablet:pb-[40px] phone:gap-[24px] phone:px-[15px] phone:pt-[28px] phone:pb-[32px]"
       >
         <div
           data-arche="Text"
@@ -40,7 +40,7 @@ export function Team() {
         </div>
         <div
           data-arche="Content"
-          className="relative z-[1] grid w-[1335px] max-w-full grid-cols-3 gap-[24px] tablet:gap-[16px] phone:grid-cols-1 phone:gap-[16px]"
+          className="relative z-[1] grid w-[1335px] max-w-full grid-cols-3 gap-[24px] arche-tablet:gap-[16px] phone:grid-cols-1 phone:gap-[16px]"
         >
           {TEAM.members.map((member) => (
             <TeamCard key={member.name} {...member} />

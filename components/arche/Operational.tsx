@@ -10,15 +10,15 @@ export function Operational() {
     <section
       id="operational"
       data-arche="Operational Section"
-      className="relative flex w-full scroll-mt-[100px] flex-col overflow-x-clip py-[88px] tablet:py-[64px] phone:py-[48px]"
+      className="relative flex w-full scroll-mt-[100px] flex-col overflow-x-clip py-[88px] arche-tablet:py-[64px] phone:py-[48px]"
     >
       <div
         data-arche="Content"
-        className="arche-border-t arche-ops-border relative isolate flex flex-col items-center justify-between gap-[56px] px-[30px] py-[72px] tablet:gap-[44px] tablet:py-[56px] phone:gap-[32px] phone:px-[15px] phone:py-[44px]"
+        className="arche-border-t arche-ops-border relative isolate flex flex-col items-center justify-between gap-[56px] px-[30px] py-[72px] arche-tablet:gap-[44px] arche-tablet:py-[56px] phone:gap-[32px] phone:px-[15px] phone:py-[44px]"
       >
         <div
           data-arche="Background Image"
-          className="absolute inset-0 overflow-hidden bg-arche-accent tablet:right-[-1px]"
+          className="absolute inset-0 overflow-hidden bg-arche-accent arche-tablet:right-[-1px]"
         >
           <HalftoneImage
             src={ASSETS.operational}
@@ -36,7 +36,7 @@ export function Operational() {
             as="h2"
             text={OPERATIONAL.title}
             preset="heading"
-            className="arche-h2 w-fit max-w-[780px] text-white tablet:max-w-[520px] phone:max-w-[300px]"
+            className="arche-h2 w-fit max-w-[780px] text-white arche-tablet:max-w-[520px] phone:max-w-[300px]"
           />
         </div>
 
@@ -50,7 +50,7 @@ export function Operational() {
 
         <div
           data-arche="Protocol Stats"
-          className="relative grid w-[1335px] max-w-full grid-cols-4 gap-[12px] tablet:grid-cols-2 phone:grid-cols-2 phone:gap-[10px]"
+          className="relative grid w-[1335px] max-w-full grid-cols-4 gap-[12px] arche-tablet:grid-cols-2 phone:grid-cols-2 phone:gap-[10px]"
         >
           {OPERATIONAL.stats.map((stat) => (
             <div

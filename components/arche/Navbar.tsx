@@ -38,12 +38,12 @@ export function Navbar({ anchorBase = "" }: { anchorBase?: string }) {
   return (
     <nav
       data-arche="Desktop"
-      className="arche-rails relative z-10 h-[100px] w-full shrink-0 pt-[30px] pr-[30px] pb-[10px] pl-[30px] tablet:h-[75px] tablet:pt-[15px] tablet:pr-[10px] tablet:pb-[15px] tablet:pl-[15px] phone:h-[75px] phone:p-[15px]"
+      className="arche-rails relative z-10 h-[100px] w-full shrink-0 pt-[30px] pr-[30px] pb-[10px] pl-[30px] arche-tablet:h-[75px] arche-tablet:pt-[15px] arche-tablet:pr-[10px] arche-tablet:pb-[15px] arche-tablet:pl-[15px] phone:h-[75px] phone:p-[15px]"
     >
       <LoadFade
         name="Container"
         delay={0.2}
-        className="sticky top-[5px] z-10 flex h-[60px] w-[800px] items-center justify-between pr-[8px] pl-[15px] tablet:h-[45px] tablet:w-[785px] tablet:pr-[4px] tablet:pl-[8px] phone:h-[45px] phone:w-[360px] phone:pr-[4px] phone:pl-[8px]"
+        className="sticky top-[5px] z-10 flex h-[60px] w-[800px] max-w-full items-center justify-between pr-[8px] pl-[15px] arche-tablet:h-[45px] arche-tablet:w-full arche-tablet:pr-[4px] arche-tablet:pl-[8px] phone:h-[45px] phone:w-full phone:pr-[4px] phone:pl-[8px]"
       >
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <HalftoneImage src={ASSETS.navStrip} width={1089} height={214} priority className="object-cover object-center" />
@@ -51,12 +51,12 @@ export function Navbar({ anchorBase = "" }: { anchorBase?: string }) {
         </div>
         <Square />
         <Logo className="relative h-[45px]" href="/" />
-        <div className="relative flex shrink-0 items-center gap-[16px] pl-[10px] tablet:hidden phone:hidden">
+        <div className="relative flex shrink-0 items-center gap-[16px] pl-[10px] arche-tablet:hidden phone:hidden">
           {links.map((link) => (
             <MenuLink key={link.label} {...link} />
           ))}
         </div>
-        <div className="relative flex shrink-0 items-center gap-[10px] pl-[16px] tablet:gap-[4px] tablet:pl-0 phone:gap-[4px] phone:pl-0">
+        <div className="relative flex shrink-0 items-center gap-[10px] pl-[16px] arche-tablet:gap-[4px] arche-tablet:pl-0 phone:gap-[4px] phone:pl-0">
           <Button variant="primaryNav" {...PRIMARY_SHORT} />
           <button
             type="button"
@@ -64,7 +64,7 @@ export function Navbar({ anchorBase = "" }: { anchorBase?: string }) {
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((v) => !v)}
-            className="relative hidden h-[40px] w-[40px] cursor-pointer flex-col items-center justify-center gap-[8px] tablet:flex phone:flex"
+            className="relative hidden h-[40px] w-[40px] cursor-pointer flex-col items-center justify-center gap-[8px] arche-tablet:flex phone:flex"
           >
             <motion.span
               className="block h-[2px] w-[24px] bg-black"

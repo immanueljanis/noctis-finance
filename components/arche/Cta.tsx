@@ -15,7 +15,7 @@ export function Cta() {
   return (
     <section
       data-arche="Desktop"
-      className="arche-rails relative isolate flex min-h-[440px] w-full shrink-0 flex-col items-center justify-center overflow-x-clip px-[30px] py-[88px] tablet:min-h-[360px] tablet:py-[64px] phone:min-h-0 phone:px-[15px] phone:py-[64px]"
+      className="arche-rails relative isolate flex min-h-[440px] w-full shrink-0 flex-col items-center justify-center overflow-x-clip px-[30px] py-[88px] arche-tablet:min-h-[360px] arche-tablet:py-[64px] phone:min-h-0 phone:px-[15px] phone:py-[64px]"
     >
       <div data-arche="Background Image" className="pointer-events-none absolute inset-0 overflow-hidden">
         <LoadFade kind="overshoot" className="absolute inset-0 z-[1]">
@@ -39,7 +39,7 @@ export function Cta() {
             as="h2"
             text={CTA.title}
             preset="heading"
-            className="arche-h2 w-[620px] max-w-full text-black tablet:w-[440px] phone:w-auto"
+            className="arche-h2 w-[620px] max-w-full text-black arche-tablet:w-[440px] phone:w-auto"
           />
           <TextReveal text={CTA.body} preset="body" className="arche-body text-black" />
           <div data-arche="Button" className="flex pt-[16px] phone:pt-[10px]">

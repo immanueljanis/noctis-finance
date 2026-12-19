@@ -16,7 +16,7 @@ export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
       >
         <div
           data-arche="Left Content"
-          className="flex h-full min-w-0 flex-1 flex-col justify-between tablet:w-[324px] tablet:flex-none phone:contents"
+          className="flex h-full min-w-0 flex-1 flex-col justify-between arche-tablet:w-[324px] arche-tablet:flex-none phone:contents"
         >
           <div data-arche="Logo" className="flex h-[22px] items-center phone:order-0 phone:h-[40px] phone:items-start">
             <Logo className="h-[22px]" href="/" />
@@ -25,7 +25,7 @@ export function Footer({ anchorBase = "" }: { anchorBase?: string }) {
         </div>
         <ul
           data-arche="Right Content"
-          className="flex shrink-0 gap-[32px] tablet:gap-[42px] phone:order-1 phone:justify-between phone:gap-0"
+          className="flex shrink-0 gap-[32px] arche-tablet:gap-[42px] phone:order-1 phone:justify-between phone:gap-0"
         >
           {FOOTER.columns.map((column, i) => (
             <li key={COLUMN_NAMES[i]} data-arche={COLUMN_NAMES[i]} className="flex flex-col gap-[6px]">

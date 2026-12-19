@@ -34,11 +34,11 @@ export function Clients() {
     <section
       id="clients"
       data-arche="Clients Section"
-      className="relative isolate flex w-full flex-col items-center overflow-x-clip px-[30px] py-[88px] tablet:py-[72px] phone:px-[15px] phone:py-[56px]"
+      className="relative isolate flex w-full flex-col items-center overflow-x-clip px-[30px] py-[88px] arche-tablet:py-[72px] phone:px-[15px] phone:py-[56px]"
     >
       <div
         data-arche="Background Image"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[440px] tablet:h-[360px] phone:h-[260px]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[440px] arche-tablet:h-[360px] phone:h-[260px]"
       >
         <HalftoneImage src={ASSETS.clients} width={1672} height={941} className="object-cover object-bottom opacity-60" />
         <div aria-hidden className="absolute inset-0 z-[1]" style={{ background: CLIENTS_VEIL }} />
@@ -52,11 +52,11 @@ export function Clients() {
           as="h2"
           text={CLIENTS.title}
           preset="heading"
-          className="arche-h2 w-[820px] max-w-full text-black tablet:w-[560px] phone:w-full"
+          className="arche-h2 w-[820px] max-w-full text-black arche-tablet:w-[560px] phone:w-full"
         />
         <div
           data-arche="Logo"
-          className="grid grid-cols-6 gap-[12px] pt-[12px] tablet:grid-cols-3 tablet:gap-[12px] phone:grid-cols-2 phone:gap-[10px]"
+          className="grid grid-cols-6 gap-[12px] pt-[12px] arche-tablet:grid-cols-3 arche-tablet:gap-[12px] phone:grid-cols-2 phone:gap-[10px]"
         >
           {CLIENTS.logos.map((logo) => (
             <ClientLogo key={logo.name} {...logo} />
@@ -67,12 +67,12 @@ export function Clients() {
         </Suspense>
         <div
           data-arche="Quick Launchpad"
-          className="grid grid-cols-5 gap-[12px] pt-[4px] tablet:grid-cols-6 phone:grid-cols-2 phone:gap-[10px]"
+          className="grid grid-cols-5 gap-[12px] pt-[4px] arche-tablet:grid-cols-6 phone:grid-cols-2 phone:gap-[10px]"
         >
           {CLIENTS.launch.map((tile, idx) => (
             <div
               key={tile.href}
-              className={`min-w-0 ${idx < 3 ? "tablet:col-span-2" : "tablet:col-span-3"} ${
+              className={`min-w-0 ${idx < 3 ? "arche-tablet:col-span-2" : "arche-tablet:col-span-3"} ${
                 idx === 0 ? "phone:col-span-2" : ""
               }`}
             >
