@@ -6,6 +6,23 @@ Entry for the Meta Earth HARBOR hackathon, Track 1 (on-chain finance). Everythin
 
 Web app: https://noctisfinance.vercel.app
 
+## Why Indonesia first
+
+Noctis starts with one country and one buyer, then grows across Southeast Asia.
+
+**The buyer.** Raka, 24, is a freelance web developer in Bandung. Raka buys a FIDO2 security key in 6 installments and pays for next month's cloud server later. Raka has an ME ID, but does not want the debt on a public record that anyone can link to that ME ID.
+
+**Why Indonesia.**
+
+- Paylater is already mainstream. In October 2026, Indonesian banks had Rp32.13 trillion of BNPL credit in 35.5 million accounts, up 24.92% in one year, and finance companies had another Rp13.64 trillion ([OJK, RDKB November 2026](https://ojk.go.id/id/berita-dan-kegiatan/siaran-pers/Pages/RDKB-November-2026.aspx)).
+- A paylater debt is already a credit record: OJK counts bank BNPL "as reported in SLIK", the national credit bureau. People know that this record follows them. On ME Network, a loan kept by DID goes further: anyone can read it, not only a bank.
+- Lending apps misuse personal data. OJK's illegal-lending task force stopped 951 illegal lending entities from January to March 2026 and names "misuse of personal data" and "distressing debt collection" as the harm ([Satgas PASTI](https://ojk.go.id/id/berita-dan-kegiatan/info-terkini/Pages/Satgas-PASTI-Hentikan-953-Entitas-Pinjol-Ilegal-dan-Penawaran-Investasi-Ilegal-Mei-2026.aspx)). With Noctis, the merchant and the lenders never hold the buyer's identity, so they have no identity data to leak or misuse.
+- ME Network has about 503,000 users in Indonesia and about 1.49 million in Southeast Asia (15.7% of all users), measured from region stake on mainnet on 2026-12-17.
+
+**What fits the local market.** The tenors and fees follow Indonesian paylater practice: 0% for 1 and 3 months, 2.6% per month for 6 and 12 months. The demo store sells digital and IT goods (a cloud server in the Jakarta region, RPC API credits, an `.id` domain, a FIDO2 security key), so the merchant needs no delivery address.
+
+**Next.** Indonesia first, with merchants that sell digital goods to developers and freelancers. Then the Philippines (about 755,000 ME users) and Vietnam. Every ME ID carries a region, so a later version can match buyers with local merchants.
+
 ## How it works
 
 1. **Register.** The ME ID wallet sends one tx. The contract reads the DID with the Stargate query `/metaearth.did.Query/Did`, checks that it is active with KYC level 2, and adds a Semaphore identity commitment to an on-chain Merkle tree (LeanIMT, Poseidon, depth 20).
