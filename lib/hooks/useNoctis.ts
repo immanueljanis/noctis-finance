@@ -7,8 +7,6 @@ import {
   executeContract,
   parseContractError,
   queryAccount,
-  queryAllMembers,
-  queryAllNotes,
   queryConfig,
   queryIsRegistered,
   queryMecBalance,
@@ -21,6 +19,8 @@ import {
   queryPosition,
   queryStats,
   queryTusdtBalance,
+  readMemberTree,
+  readNoteTree,
   type TxResult,
 } from "../chain";
 import { DEPLOYMENT, ZK_ARTIFACTS } from "../deployment";
@@ -274,7 +274,7 @@ function subscribeNotesStore(onStoreChange: () => void): () => void {
 async function confirmPendingNotes(): Promise<void> {
   const denoms = new Set(loadNotes().filter((n) => n.status === "pending").map((n) => n.denom));
   for (const denom of denoms) {
-    confirmNotes(denom, await queryAllNotes(denom));
+    confirmNotes(denom, (await readNoteTree(denom)).leaves);
   }
 }
 
@@ -392,17 +392,14 @@ export function useOpenAnonymousAccount() {
         }
 
         vars?.onStep?.("tree");
-        const [leaves, tree] = await Promise.all([
-          queryAllMembers(),
-          queryMemberTree(),
-        ]);
+        const tree = await readMemberTree();
 
         vars?.onStep?.("prove");
         const { identityFromKey, prove } = await import("../zk");
         const identity = identityFromKey(semaphoreKey);
         const proof = await prove(
           identity,
-          leaves,
+          tree.leaves,
           tree.root,
           noctisAddress,
           ACCOUNT_SCOPE_TEXT,
@@ -781,17 +778,14 @@ export function useShieldToBalance() {
         }
 
         onStep?.("tree");
-        const [leaves, tree] = await Promise.all([
-          queryAllNotes(note.denom),
-          queryNoteTree(note.denom),
-        ]);
+        const tree = await readNoteTree(note.denom);
 
         onStep?.("prove");
         const { prove } = await import("../zk");
         const identity = restoreNoteIdentity(note.secret);
         const proof = await prove(
           identity,
-          leaves,
+          tree.leaves,
           tree.root,
           noctisAddress,
           noteScopeText(BigInt(note.denom)),
@@ -885,17 +879,14 @@ export function useShieldWithdraw() {
         }
 
         onStep?.("tree");
-        const [leaves, tree] = await Promise.all([
-          queryAllNotes(note.denom),
-          queryNoteTree(note.denom),
-        ]);
+        const tree = await readNoteTree(note.denom);
 
         onStep?.("prove");
         const { prove } = await import("../zk");
         const identity = restoreNoteIdentity(note.secret);
         const proof = await prove(
           identity,
-          leaves,
+          tree.leaves,
           tree.root,
           trimmedRecipient,
           noteScopeText(BigInt(note.denom)),

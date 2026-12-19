@@ -8,6 +8,7 @@ import { DEPLOYMENT } from "./deployment";
 import { grantedFee } from "./fee";
 import { formatTusdt } from "./noctis";
 import { RelayerError } from "./relayer";
+import { snapshotTree, type TreeSnapshot } from "./tree";
 import type {
   AccountResponse,
   Plan,
@@ -67,7 +68,6 @@ export interface NoctisSignerBundle {
 
 const EXECUTE_TYPE_URL = "/cosmwasm.wasm.v1.MsgExecuteContract";
 const GAS_MARGIN = 1.3;
-const TREE_PAGE_LIMIT = 500;
 
 let readClientPromise: Promise<CosmWasmClient> | null = null;
 
@@ -187,19 +187,9 @@ export function queryMembers(
   });
 }
 
-/**
- * Paginates all member commitments in insertion order (`0 .. size - 1`)
- * so the browser can rebuild the exact Semaphore member group.
- */
-export async function queryAllMembers(): Promise<string[]> {
-  const all: string[] = [];
-  let startAfter: number | undefined;
-  for (;;) {
-    const page = await queryMembers(startAfter, TREE_PAGE_LIMIT);
-    all.push(...page);
-    if (page.length < TREE_PAGE_LIMIT) return all;
-    startAfter = all.length - 1;
-  }
+/** The member tree root with exactly the member commitments it covers, to rebuild the Semaphore group. */
+export function readMemberTree(): Promise<TreeSnapshot> {
+  return snapshotTree(queryMemberTree, queryMembers);
 }
 
 export function queryNoteTree(denom: string | bigint): Promise<TreeResponse> {
@@ -220,19 +210,12 @@ export function queryNotes(
   });
 }
 
-/**
- * Paginates all note commitments for a denomination in insertion order (`0 .. size - 1`)
- * so the browser can rebuild the exact Semaphore note group.
- */
-export async function queryAllNotes(denom: string | bigint): Promise<string[]> {
-  const all: string[] = [];
-  let startAfter: number | undefined;
-  for (;;) {
-    const page = await queryNotes(denom, startAfter, TREE_PAGE_LIMIT);
-    all.push(...page);
-    if (page.length < TREE_PAGE_LIMIT) return all;
-    startAfter = all.length - 1;
-  }
+/** The note tree root of `denom` with exactly the note commitments it covers, to rebuild the Semaphore group. */
+export function readNoteTree(denom: string | bigint): Promise<TreeSnapshot> {
+  return snapshotTree(
+    () => queryNoteTree(denom),
+    (startAfter, limit) => queryNotes(denom, startAfter, limit),
+  );
 }
 
 export function queryIsRegistered(address: string): Promise<boolean> {
