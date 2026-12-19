@@ -33,12 +33,26 @@ Demo timing: 1 month = 2 minutes, grace period = 2 minutes.
 
 | Contract | Code id | Address |
 | --- | --- | --- |
-| tUSDT | 196 | `me16a68pskywpvqx34ngsg4peum40d0xq3x0zm0y2ujmgjwfd7wsq6q49rt53` |
-| Noctis | 197 | `me1zsfmlg3qjgl6ksagsxdkklmgzu4ferjz7ukpenax0y6w8sj4cujqlmzzfh` |
+| tUSDT | 196 | [`me16a68pskywpvqx34ngsg4peum40d0xq3x0zm0y2ujmgjwfd7wsq6q49rt53`](https://www.explorer-testnet.me/en-US/accountDetails/me16a68pskywpvqx34ngsg4peum40d0xq3x0zm0y2ujmgjwfd7wsq6q49rt53?isContractAddress=true) |
+| Noctis | 197 | [`me1zsfmlg3qjgl6ksagsxdkklmgzu4ferjz7ukpenax0y6w8sj4cujqlmzzfh`](https://www.explorer-testnet.me/en-US/accountDetails/me1zsfmlg3qjgl6ksagsxdkklmgzu4ferjz7ukpenax0y6w8sj4cujqlmzzfh?isContractAddress=true) |
 
 Relayer (fee granter) `me10042er05xgvegchc2mryacx26n498c7w67gfjj`, keeper `me1s6t034smvxksnqqyne4p6l8dg29ukhatvmgfxh`.
 
 Both contracts are instantiated without a migrate admin. The admin key can only manage the merchant allowlist and pause new credit; repayment always works. Every deploy tx is in `deployments/testnet.json`.
+
+### Verify the deployed code
+
+The ME explorer has no source upload, so the check is a reproducible build: the wasm built from this repository must hash to the code the chain stores.
+
+```bash
+pnpm build:wasm        # Rust 1.81 + wasm-opt -Oz; prints the sha256 of each wasm
+pnpm verify:contracts  # compares artifacts/*.wasm with the chain code hash, the code id of each address, and no admin
+```
+
+| Contract | Code id | sha256 of the wasm = chain code hash |
+| --- | --- | --- |
+| tUSDT | 196 | `aec2f05e22aa65e9ec5c411cd13f1b7db478d752b75f81280d3e0eb4105e5995` |
+| Noctis | 197 | `83b9c532cb129e8d9861f85c28420f722bd57429a101ae2121f2c9a46409368e` |
 
 Measured on testnet: proof verification about 440,000 gas, tree insert about 190,000 gas, wasm 773,049 bytes after optimization.
 
