@@ -98,9 +98,12 @@ function TenorCard({
             active ? "text-white/85" : bps === 0 ? "text-arche-accent font-medium" : "text-app-muted"
           }`}
         >
-          {formatBpsRate(bps)}
+          {formatBpsRate(bps)}/mo
         </span>
       </div>
+      <span className={`relative text-[10px] ${active ? "text-white/85" : "text-app-faint"}`}>
+        {bps === 0 ? "No fee" : `${formatBpsRate(bps * tenor)} total fee`}
+      </span>
       {/* Mini segmented installment tick bar */}
       <div
         className="relative flex items-center gap-[2px]"
