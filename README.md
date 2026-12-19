@@ -6,6 +6,8 @@ Entry for the Meta Earth HARBOR hackathon, Track 1 (on-chain finance). Everythin
 
 Web app: https://noctisfinance.vercel.app
 
+Backend: https://backend-production-0f076d94.up.railway.app/health
+
 ## Why Indonesia first
 
 Noctis starts with one country and one buyer, then grows across Southeast Asia.
@@ -102,7 +104,7 @@ Errors answer `{ error: { code, message } }`; a contract rejection is `CHAIN_REJ
 
 The relayer signs with HD index 0 of `RELAYER_MNEMONIC` and the keeper with HD index 1, each with its own MEC and its own signer queue, so fee grantees can never drain the keeper.
 
-Deploy on Easypanel: a PostgreSQL service plus an app service built from `relayer/Dockerfile` with the repository root as build context, port 8790.
+Deploy on Railway: a PostgreSQL service plus a service built from `relayer/Dockerfile` (`RAILWAY_DOCKERFILE_PATH=relayer/Dockerfile`, port 8790). Run `railway up --service backend` from the repository root; `.railwayignore` keeps the upload to the backend files.
 
 ## Known limits
 
