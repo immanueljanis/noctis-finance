@@ -32,6 +32,7 @@ import {
   useProtocolConfig,
 } from "@/lib/hooks/useNoctis";
 import { formatTusdt, parseTusdt, type Plan } from "@/lib/noctis";
+import { previewPlan } from "@/lib/plan-preview";
 import { useNoctisWallet } from "@/lib/wallet";
 
 const FALLBACK_PAYLATER_FEES = [
@@ -184,30 +185,22 @@ export function CheckoutConsole() {
   const totalCashLimit = safeBigInt(accData?.cash_limit);
   const accountBalance = safeBigInt(accData?.account.balance);
 
-  // Pay Later math (exact contract formula from money.rs)
   const parsedPrice = parseTusdt(priceInput);
   const selectedPaylaterBps =
     paylaterFees.find((t) => t.tenor === paylaterTenor)?.bps_per_month ?? 0;
 
   const paylaterCalc = useMemo(() => {
     const principal = parsedPrice ?? 0n;
-    const fee = (principal * BigInt(selectedPaylaterBps) * BigInt(paylaterTenor)) / 10_000n;
-    const total = principal + fee;
-    const n = BigInt(paylaterTenor);
-    const perPeriod = n > 0n ? total / n : 0n;
-    const remainder = n > 0n ? total - perPeriod * n : 0n;
-    const merchantFee = (principal * BigInt(merchantFeeBps)) / 10_000n;
-    const merchantPayout = principal - merchantFee;
-    const minPrincipal = minInstallment * n;
+    const plan = previewPlan(principal, paylaterTenor, selectedPaylaterBps, merchantFeeBps);
     return {
       principal,
-      fee,
-      total,
-      perPeriod,
-      lastInstallment: perPeriod + remainder,
-      merchantFee,
-      merchantPayout,
-      minPrincipal,
+      fee: plan.fee,
+      total: plan.total,
+      perPeriod: plan.installments[0],
+      lastInstallment: plan.installments[plan.installments.length - 1],
+      merchantFee: plan.merchantFee,
+      merchantPayout: plan.merchantGets,
+      minPrincipal: minInstallment * BigInt(paylaterTenor),
     };
   }, [parsedPrice, selectedPaylaterBps, paylaterTenor, merchantFeeBps, minInstallment]);
 
@@ -226,23 +219,17 @@ export function CheckoutConsole() {
     return null;
   }, [hasAccount, accData, selectedMerchant, orderId, parsedPrice, paylaterCalc.minPrincipal, paylaterTenor, freeLimit]);
 
-  // Cash Borrow math
   const parsedCash = parseTusdt(cashInput);
   const cashCalc = useMemo(() => {
     const principal = parsedCash ?? 0n;
-    const fee = (principal * BigInt(cashFeeBps) * BigInt(cashTenor)) / 10_000n;
-    const total = principal + fee;
-    const n = BigInt(cashTenor);
-    const perPeriod = n > 0n ? total / n : 0n;
-    const remainder = n > 0n ? total - perPeriod * n : 0n;
-    const minPrincipal = minInstallment * n;
+    const plan = previewPlan(principal, cashTenor, cashFeeBps, 0);
     return {
       principal,
-      fee,
-      total,
-      perPeriod,
-      lastInstallment: perPeriod + remainder,
-      minPrincipal,
+      fee: plan.fee,
+      total: plan.total,
+      perPeriod: plan.installments[0],
+      lastInstallment: plan.installments[plan.installments.length - 1],
+      minPrincipal: minInstallment * BigInt(cashTenor),
     };
   }, [parsedCash, cashFeeBps, cashTenor, minInstallment]);
 
