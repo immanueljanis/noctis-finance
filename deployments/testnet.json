@@ -14,6 +14,8 @@
     "noctis": "me1zsfmlg3qjgl6ksagsxdkklmgzu4ferjz7ukpenax0y6w8sj4cujqlmzzfh"
   },
   "merchant": "me1c364m0wvj48j7aggts4nx80sg9043x258j68y6",
+  "relayer": "me10042er05xgvegchc2mryacx26n498c7w67gfjj",
+  "keeper": "me1s6t034smvxksnqqyne4p6l8dg29ukhatvmgfxh",
   "params": {
     "monthSeconds": 120,
     "graceSeconds": 120,

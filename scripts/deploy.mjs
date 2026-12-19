@@ -1,5 +1,5 @@
 import { SigningCosmWasmClient } from "@cosmjs/cosmwasm-stargate";
-import { DirectSecp256k1HdWallet } from "@cosmjs/proto-signing";
+import { DirectSecp256k1HdWallet, makeCosmoshubPath } from "@cosmjs/proto-signing";
 import { GasPrice, calculateFee } from "@cosmjs/stargate";
 import { toBase64, toUtf8 } from "@cosmjs/encoding";
 import { MsgExecuteContract, MsgInstantiateContract, MsgStoreCode } from "cosmjs-types/cosmwasm/wasm/v1/tx.js";
@@ -33,6 +33,8 @@ const key = (role) => {
 };
 const deployerKey = key("deployer");
 const merchant = key("merchant-demo").address;
+const serviceWallet = await DirectSecp256k1HdWallet.fromMnemonic(key("relayer").mnemonic, { prefix: "me", hdPaths: [makeCosmoshubPath(0), makeCosmoshubPath(1)] });
+const [{ address: relayer }, { address: keeper }] = await serviceWallet.getAccounts();
 const wallet = await DirectSecp256k1HdWallet.fromMnemonic(deployerKey.mnemonic, { prefix: "me" });
 const [{ address: sender }] = await wallet.getAccounts();
 if (sender !== deployerKey.address) throw new Error("mnemonic does not match the deployer address");
@@ -141,6 +143,8 @@ const deployment = {
   codeIds: { tusdt: tusdtCode, noctis: noctisCode },
   contracts: { tusdt, noctis },
   merchant,
+  relayer,
+  keeper,
   params: {
     monthSeconds: 120,
     graceSeconds: 120,

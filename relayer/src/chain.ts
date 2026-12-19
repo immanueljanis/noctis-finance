@@ -59,6 +59,15 @@ export async function serviceSenders(mnemonic: string, rpc: string, gasPrice: st
   return { relayer: makeSender(relayer.address, client, price), keeper: makeSender(keeper.address, client, price) };
 }
 
+/**
+ * Stops the start when RELAYER_MNEMONIC does not give the relayer and keeper that the deployment names. The web takes
+ * the fee granter from the deployment, so a mismatch would leave every fee-granted tx without a grant.
+ */
+export function checkSigners(deployment: { relayer: string; keeper: string }, relayer: string, keeper: string): void {
+  if (relayer !== deployment.relayer) throw new Error(`RELAYER_MNEMONIC gives relayer ${relayer}, but the deployment names ${deployment.relayer}`);
+  if (keeper !== deployment.keeper) throw new Error(`RELAYER_MNEMONIC gives keeper ${keeper}, but the deployment names ${deployment.keeper}`);
+}
+
 export async function senderFromKey(key: Uint8Array, rpc: string, gasPrice: string): Promise<Sender> {
   return senderFromWallet(await DirectSecp256k1Wallet.fromKey(key, "me"), rpc, gasPrice);
 }

@@ -101,6 +101,10 @@ export interface Deployment {
   codeIds: { tusdt: number; noctis: number };
   contracts: { tusdt: string; noctis: string };
   merchant: string;
+  /** The relayer signer (HD index 0 of RELAYER_MNEMONIC): the granter of every account fee grant. */
+  relayer: string;
+  /** The keeper signer (HD index 1 of RELAYER_MNEMONIC). */
+  keeper: string;
   params: {
     monthSeconds: number;
     graceSeconds: number;

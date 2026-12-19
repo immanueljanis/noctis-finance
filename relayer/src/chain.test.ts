@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GasPrice } from "@cosmjs/stargate";
 import type { SigningCosmWasmClient } from "@cosmjs/cosmwasm-stargate";
-import { executeMsg, makeSender, serialQueue } from "./chain.ts";
+import { checkSigners, executeMsg, makeSender, serialQueue } from "./chain.ts";
 
 const gate = () => {
   let open!: () => void;
@@ -61,4 +61,11 @@ test("send simulates inside the queue, so no request simulates while an earlier 
   const second = sender.send([msg]);
   assert.equal((await first).transactionHash, "T");
   assert.equal((await second).transactionHash, "T");
+});
+
+test("checkSigners passes when the mnemonic gives the deployment's relayer and keeper, and names the one that differs", () => {
+  const deployment = { relayer: "me1relayer", keeper: "me1keeper" };
+  assert.doesNotThrow(() => checkSigners(deployment, "me1relayer", "me1keeper"));
+  assert.throws(() => checkSigners(deployment, "me1other", "me1keeper"), /relayer me1other.*me1relayer/);
+  assert.throws(() => checkSigners(deployment, "me1relayer", "me1other"), /keeper me1other.*me1keeper/);
 });

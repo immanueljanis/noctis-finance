@@ -16,6 +16,8 @@ export const DEPLOYMENT: Deployment = {
     noctis: testnetJson.contracts.noctis,
   },
   merchant: testnetJson.merchant,
+  relayer: testnetJson.relayer,
+  keeper: testnetJson.keeper,
   params: {
     monthSeconds: testnetJson.params.monthSeconds,
     graceSeconds: testnetJson.params.graceSeconds,

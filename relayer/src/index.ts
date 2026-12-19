@@ -4,7 +4,7 @@ import { getRequestListener } from "@hono/node-server";
 import type { Deployment } from "../../lib/types.ts";
 import { keeperTick, openAccount, repairGrant, shieldWithdraw, type KeeperResult } from "./actions.ts";
 import { createApp } from "./app.ts";
-import { serviceSenders, type Sender } from "./chain.ts";
+import { checkSigners, serviceSenders, type Sender } from "./chain.ts";
 import { closeDb, database, failureCode, prepareDatabase } from "./db.ts";
 import { indexOnce } from "./indexer.ts";
 import { sweepRateWindows } from "./rate-limit.ts";
@@ -43,6 +43,7 @@ await prepareDatabase().catch((err: unknown) => {
 });
 
 const { relayer, keeper } = await serviceSenders(mnemonic, deployment.rpc, deployment.gasPrice);
+checkSigners(deployment, relayer.address, keeper.address);
 console.log(`relayer ${relayer.address}, keeper ${keeper.address} on ${deployment.chainId}, noctis ${contracts.noctis}, database ${db ? "on" : "off"}`);
 
 /** The umec balance of each signer for /health, read at most every 10 s, so a flood of /health calls cannot load the RPC node. */
