@@ -241,7 +241,8 @@ if (!afterKeeper?.account.blocked) await exec("default", "mark default", keeper,
 await expectReject("default", "checkout while blocked", anon, noctis, buy("blocked", T, 1), /AccountBlocked/);
 const open = (await plans()).filter((p) => p.status === "default");
 for (const p of open) {
-  for (const _ of p.installments.filter((i) => i.paid_at === null)) {
+  const unpaid = p.installments.filter((i) => i.paid_at === null).length;
+  for (let k = 0; k < unpaid; k++) {
     await exec("default", `repay plan ${p.id}`, anon, noctis, { pay_installment: { plan_id: p.id } }, g);
   }
 }
