@@ -22,6 +22,7 @@ import {
   queryTusdtBalance,
   readMemberTree,
   readNoteTree,
+  type TxOptions,
   type TxResult,
 } from "../chain";
 import { DEPLOYMENT, ZK_ARTIFACTS } from "../deployment";
@@ -305,78 +306,94 @@ export function useStoredNotes(): StoredNote[] {
 // Mutations
 // ============================================================================
 
-/** Mints testnet tUSDT from the faucet (defaults to ME ID wallet; supports `target: "noctis"`). */
-export function useFaucet() {
-  const qc = useQueryClient();
-  const { meAddress, noctisAddress, getMeClient, getNoctisClient } = useNoctisWallet();
+type RefreshKeys = readonly (readonly unknown[])[];
 
-  return useMutation<TxResult, Error, { target?: "me" | "noctis" } | void>({
+const EVENTS = ["noctis", "relayerEvents"] as const;
+const NEED_ME = "Connect your ME ID wallet in Keplr first.";
+const NEED_ADMIN = "Connect your admin ME ID wallet in Keplr first.";
+const NEED_NOCTIS = "Derive your anonymous Noctis identity first.";
+
+/** One wallet mutation: errors come out as plain text, and the `refresh` query keys are invalidated after success. */
+function useTxMutation<TData, TVars>(
+  run: (vars: TVars) => Promise<TData>,
+  refresh: (vars: TVars) => RefreshKeys,
+) {
+  const qc = useQueryClient();
+  return useMutation<TData, Error, TVars>({
     mutationFn: async (vars) => {
       try {
-        const target = vars?.target ?? "me";
-        if (target === "noctis") {
-          if (!noctisAddress) throw new Error("Derive your anonymous Noctis identity first.");
-          const client = await getNoctisClient();
-          return await executeAsNoctis(
-            client,
-            noctisAddress,
-            DEPLOYMENT.contracts.tusdt,
-            { faucet: {} },
-            { memo: "noctis faucet" },
-          );
-        }
-        if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.tusdt,
-          { faucet: {} },
-          { memo: "noctis faucet" },
-        );
+        return await run(vars);
       } catch (err) {
         throw wrapError(err);
       }
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["noctis", "tusdtBalance"] });
-      void qc.invalidateQueries({ queryKey: ["noctis", "mecBalance"] });
+    onSuccess: (_res, vars) => {
+      for (const queryKey of refresh(vars)) void qc.invalidateQueries({ queryKey });
     },
   });
 }
 
+/** The wallet context plus `asMe` (the ME ID wallet signs and pays) and `asNoctis` (the anonymous account signs, the relayer grant pays). */
+function useSigners() {
+  const wallet = useNoctisWallet();
+  const { meAddress, noctisAddress, getMeClient, getNoctisClient } = wallet;
+  const asMe = async (
+    contract: string,
+    msg: Record<string, unknown>,
+    opts: TxOptions,
+    missing = NEED_ME,
+  ): Promise<TxResult> => {
+    if (!meAddress) throw new Error(missing);
+    return executeContract(await getMeClient(), meAddress, contract, msg, opts);
+  };
+  const asNoctis = async (contract: string, msg: Record<string, unknown>, opts: TxOptions): Promise<TxResult> => {
+    if (!noctisAddress) throw new Error(NEED_NOCTIS);
+    return executeAsNoctis(await getNoctisClient(), noctisAddress, contract, msg, opts);
+  };
+  return { ...wallet, asMe, asNoctis };
+}
+
+/** The keys a credit change (checkout, borrow, installment) refreshes for `account`. */
+function creditKeys(account: string | null): RefreshKeys {
+  return [
+    noctisKeys.account(account),
+    noctisKeys.plans(account),
+    noctisKeys.openPlans(),
+    noctisKeys.pool(),
+    noctisKeys.stats(),
+    EVENTS,
+  ];
+}
+
+/** Mints testnet tUSDT from the faucet (defaults to ME ID wallet; supports `target: "noctis"`). */
+export function useFaucet() {
+  const { asMe, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { target?: "me" | "noctis" } | void>(
+    (vars) =>
+      vars?.target === "noctis"
+        ? asNoctis(DEPLOYMENT.contracts.tusdt, { faucet: {} }, { memo: "noctis faucet" })
+        : asMe(DEPLOYMENT.contracts.tusdt, { faucet: {} }, { memo: "noctis faucet" }),
+    () => [
+      ["noctis", "tusdtBalance"],
+      ["noctis", "mecBalance"],
+    ],
+  );
+}
+
 /** Registers the derived Semaphore identity commitment using the ME ID wallet. */
 export function useRegisterMeId() {
-  const qc = useQueryClient();
-  const { meAddress, identityCommitment, getMeClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { commitment?: string } | void>({
-    mutationFn: async (vars) => {
-      try {
-        if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
-        const commitment = vars?.commitment ?? identityCommitment;
-        if (!commitment) {
-          throw new Error("Derive your Noctis identity first to compute your commitment.");
-        }
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.noctis,
-          { register: { commitment } },
-          { memo: "noctis register" },
-        );
-      } catch (err) {
-        throw wrapError(err);
+  const { meAddress, identityCommitment, asMe } = useSigners();
+  return useTxMutation<TxResult, { commitment?: string } | void>(
+    (vars) => {
+      if (!meAddress) throw new Error(NEED_ME);
+      const commitment = vars?.commitment ?? identityCommitment;
+      if (!commitment) {
+        throw new Error("Derive your Noctis identity first to compute your commitment.");
       }
+      return asMe(DEPLOYMENT.contracts.noctis, { register: { commitment } }, { memo: "noctis register" });
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.isRegistered(meAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.memberTree() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+    () => [noctisKeys.isRegistered(meAddress), noctisKeys.memberTree(), noctisKeys.stats(), EVENTS],
+  );
 }
 
 /**
@@ -384,77 +401,42 @@ export function useRegisterMeId() {
  * `OpenAccount` + `MsgGrantAllowance` through the Noctis relayer.
  */
 export function useOpenAnonymousAccount() {
-  const qc = useQueryClient();
   const { noctisAddress, semaphoreKey } = useNoctisWallet();
+  return useTxMutation<TxResult, { onStep?: (step: OpenAccountStep) => void } | void>(
+    async (vars) => {
+      if (!noctisAddress || !semaphoreKey) throw new Error(NEED_NOCTIS);
 
-  return useMutation<
-    TxResult,
-    Error,
-    { onStep?: (step: OpenAccountStep) => void } | void
-  >({
-    mutationFn: async (vars) => {
-      try {
-        if (!noctisAddress || !semaphoreKey) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
+      vars?.onStep?.("tree");
+      const tree = await readMemberTree();
 
-        vars?.onStep?.("tree");
-        const tree = await readMemberTree();
+      vars?.onStep?.("prove");
+      const { identityFromKey, prove } = await import("../zk");
+      const identity = identityFromKey(semaphoreKey);
+      const proof = await prove(identity, tree.leaves, tree.root, noctisAddress, ACCOUNT_SCOPE_TEXT, ZK_ARTIFACTS);
 
-        vars?.onStep?.("prove");
-        const { identityFromKey, prove } = await import("../zk");
-        const identity = identityFromKey(semaphoreKey);
-        const proof = await prove(
-          identity,
-          tree.leaves,
-          tree.root,
-          noctisAddress,
-          ACCOUNT_SCOPE_TEXT,
-          ZK_ARTIFACTS,
-        );
-
-        vars?.onStep?.("relay");
-        const tx = await unlessAlreadyDone(
-          async () => relayedTx(await relayOpenAccount(noctisAddress, proof)),
-          async () => (await queryAccount(noctisAddress))?.account.nullifier === proof.nullifier,
-        );
-        vars?.onStep?.("done");
-        return tx;
-      } catch (err) {
-        throw wrapError(err);
-      }
+      vars?.onStep?.("relay");
+      const tx = await unlessAlreadyDone(
+        async () => relayedTx(await relayOpenAccount(noctisAddress, proof)),
+        async () => (await queryAccount(noctisAddress))?.account.nullifier === proof.nullifier,
+      );
+      vars?.onStep?.("done");
+      return tx;
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.relayerHealth() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+    () => [noctisKeys.account(noctisAddress), noctisKeys.stats(), noctisKeys.relayerHealth(), EVENTS],
+  );
 }
 
 /** Requests a relayer gas fee grant repair (`POST /grant`) for an existing anonymous account. */
 export function useRequestFeeGrant() {
-  const qc = useQueryClient();
   const { noctisAddress } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { account?: string } | void>({
-    mutationFn: async (vars) => {
-      try {
-        const account = vars?.account ?? noctisAddress;
-        if (!account) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        return relayedTx(await relayGrantFees(account));
-      } catch (err) {
-        throw wrapError(err);
-      }
+  return useTxMutation<TxResult, { account?: string } | void>(
+    async (vars) => {
+      const account = vars?.account ?? noctisAddress;
+      if (!account) throw new Error(NEED_NOCTIS);
+      return relayedTx(await relayGrantFees(account));
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.relayerHealth() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-    },
-  });
+    () => [noctisKeys.relayerHealth(), noctisKeys.account(noctisAddress)],
+  );
 }
 
 /**
@@ -462,254 +444,107 @@ export function useRequestFeeGrant() {
  * Signed by the anonymous Noctis account because `credit::top_up` credits `wrapper.sender`.
  */
 export function useTopUpAccount() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { amount: string | bigint }>({
-    mutationFn: async ({ amount }) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        const client = await getNoctisClient();
-        return await executeAsNoctis(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.tusdt,
-          {
-            send: {
-              contract: DEPLOYMENT.contracts.noctis,
-              amount: amount.toString(),
-              msg: hookMsg({ top_up: {} }),
-            },
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { amount: string | bigint }>(
+    ({ amount }) =>
+      asNoctis(
+        DEPLOYMENT.contracts.tusdt,
+        {
+          send: {
+            contract: DEPLOYMENT.contracts.noctis,
+            amount: amount.toString(),
+            msg: hookMsg({ top_up: {} }),
           },
-          { memo: "noctis top up" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.tusdtBalance(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+        },
+        { memo: "noctis top up" },
+      ),
+    () => [noctisKeys.account(noctisAddress), noctisKeys.tusdtBalance(noctisAddress), EVENTS],
+  );
 }
 
 /** Toggles keeper autodebit on the anonymous Noctis account. */
 export function useSetAutodebit() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { on: boolean }>({
-    mutationFn: async ({ on }) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        const client = await getNoctisClient();
-        return await executeAsNoctis(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.noctis,
-          { set_autodebit: { on } },
-          { memo: "noctis autodebit" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { on: boolean }>(
+    ({ on }) => asNoctis(DEPLOYMENT.contracts.noctis, { set_autodebit: { on } }, { memo: "noctis autodebit" }),
+    () => [noctisKeys.account(noctisAddress), EVENTS],
+  );
 }
 
 /** Opens a PayLater installment plan with an allowlisted merchant using the anonymous Noctis account. */
 export function useCheckout() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
-
-  return useMutation<
-    TxResult,
-    Error,
-    { merchant: string; orderId: string; price: string | bigint; tenor: number }
-  >({
-    mutationFn: async ({ merchant, orderId, price, tenor }) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        const client = await getNoctisClient();
-        return await executeAsNoctis(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.noctis,
-          {
-            checkout: {
-              merchant,
-              order_id: orderId,
-              price: price.toString(),
-              tenor,
-            },
-          },
-          { memo: "noctis checkout" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.plans(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.openPlans() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.pool() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "tusdtBalance"] });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { merchant: string; orderId: string; price: string | bigint; tenor: number }>(
+    ({ merchant, orderId, price, tenor }) =>
+      asNoctis(
+        DEPLOYMENT.contracts.noctis,
+        { checkout: { merchant, order_id: orderId, price: price.toString(), tenor } },
+        { memo: "noctis checkout" },
+      ),
+    () => [...creditKeys(noctisAddress), ["noctis", "tusdtBalance"]],
+  );
 }
 
 /** Borrows a cash loan into the anonymous Noctis balance (requires Tier 1+). */
 export function useBorrow() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { amount: string | bigint; tenor: number }>({
-    mutationFn: async ({ amount, tenor }) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        const client = await getNoctisClient();
-        return await executeAsNoctis(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.noctis,
-          {
-            borrow: {
-              amount: amount.toString(),
-              tenor,
-            },
-          },
-          { memo: "noctis borrow" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.plans(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.openPlans() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.pool() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { amount: string | bigint; tenor: number }>(
+    ({ amount, tenor }) =>
+      asNoctis(
+        DEPLOYMENT.contracts.noctis,
+        { borrow: { amount: amount.toString(), tenor } },
+        { memo: "noctis borrow" },
+      ),
+    () => creditKeys(noctisAddress),
+  );
 }
 
 /** Pays the next unpaid installment of a plan from the anonymous Noctis balance. */
 export function usePayInstallment() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { planId: number }>({
-    mutationFn: async ({ planId }) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        const client = await getNoctisClient();
-        return await executeAsNoctis(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.noctis,
-          { pay_installment: { plan_id: planId } },
-          { memo: "noctis pay installment" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.plans(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.openPlans() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.pool() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { planId: number }>(
+    ({ planId }) =>
+      asNoctis(
+        DEPLOYMENT.contracts.noctis,
+        { pay_installment: { plan_id: planId } },
+        { memo: "noctis pay installment" },
+      ),
+    () => creditKeys(noctisAddress),
+  );
 }
 
 /** Deposits tUSDT into the lender liquidity pool using the ME ID wallet. */
 export function usePoolDeposit() {
-  const qc = useQueryClient();
-  const { meAddress, getMeClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { amount: string | bigint }>({
-    mutationFn: async ({ amount }) => {
-      try {
-        if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.tusdt,
-          {
-            send: {
-              contract: DEPLOYMENT.contracts.noctis,
-              amount: amount.toString(),
-              msg: hookMsg({ pool_deposit: {} }),
-            },
+  const { meAddress, asMe } = useSigners();
+  return useTxMutation<TxResult, { amount: string | bigint }>(
+    ({ amount }) =>
+      asMe(
+        DEPLOYMENT.contracts.tusdt,
+        {
+          send: {
+            contract: DEPLOYMENT.contracts.noctis,
+            amount: amount.toString(),
+            msg: hookMsg({ pool_deposit: {} }),
           },
-          { memo: "noctis pool deposit" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.pool() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.position(meAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.tusdtBalance(meAddress) });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+        },
+        { memo: "noctis pool deposit" },
+      ),
+    () => [noctisKeys.pool(), noctisKeys.position(meAddress), noctisKeys.tusdtBalance(meAddress), EVENTS],
+  );
 }
 
 /** Burns lender pool shares for tUSDT using the ME ID wallet. */
 export function usePoolWithdraw() {
-  const qc = useQueryClient();
-  const { meAddress, getMeClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { shares: string | bigint }>({
-    mutationFn: async ({ shares }) => {
-      try {
-        if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.noctis,
-          { pool_withdraw: { shares: shares.toString() } },
-          { memo: "noctis pool withdraw" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.pool() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.position(meAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.tusdtBalance(meAddress) });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { meAddress, asMe } = useSigners();
+  return useTxMutation<TxResult, { shares: string | bigint }>(
+    ({ shares }) =>
+      asMe(
+        DEPLOYMENT.contracts.noctis,
+        { pool_withdraw: { shares: shares.toString() } },
+        { memo: "noctis pool withdraw" },
+      ),
+    () => [noctisKeys.pool(), noctisKeys.position(meAddress), noctisKeys.tusdtBalance(meAddress), EVENTS],
+  );
 }
 
 /**
@@ -717,108 +552,68 @@ export function usePoolWithdraw() {
  * persisting the generated note secrets to the local browser vault (`noctis_notes_v1`).
  */
 export function useShieldDeposit() {
-  const qc = useQueryClient();
-  const { meAddress, getMeClient } = useNoctisWallet();
-
-  return useMutation<ShieldNotesResult, Error, ShieldNotesInput>({
-    mutationFn: async (input) => {
-      try {
-        if (!meAddress) throw new Error("Connect your ME ID wallet in Keplr first.");
-        const denoms = normalizeDenoms(input);
-        const created = denoms.map((d) => createNoteSecret(d, input.label).note);
-        const total = denoms.reduce((sum, d) => sum + d, 0n);
-        const noteMsgs = created.map(({ denom, commitment }) => ({ denom, commitment }));
-
-        const client = await getMeClient();
-        const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
-          executeContract(
-            client,
-            meAddress,
-            DEPLOYMENT.contracts.tusdt,
-            {
-              send: {
-                contract: DEPLOYMENT.contracts.noctis,
-                amount: total.toString(),
-                msg: hookMsg({ shield_deposit: { notes: noteMsgs } }),
-              },
+  const { meAddress, asMe } = useSigners();
+  return useTxMutation<ShieldNotesResult, ShieldNotesInput>(
+    async (input) => {
+      if (!meAddress) throw new Error(NEED_ME);
+      const denoms = normalizeDenoms(input);
+      const created = denoms.map((d) => createNoteSecret(d, input.label).note);
+      const total = denoms.reduce((sum, d) => sum + d, 0n);
+      const noteMsgs = created.map(({ denom, commitment }) => ({ denom, commitment }));
+      const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
+        asMe(
+          DEPLOYMENT.contracts.tusdt,
+          {
+            send: {
+              contract: DEPLOYMENT.contracts.noctis,
+              amount: total.toString(),
+              msg: hookMsg({ shield_deposit: { notes: noteMsgs } }),
             },
-            { memo: "noctis shield deposit", beforeBroadcast },
-          ),
-        );
-        await confirmPendingNotes().catch(() => undefined);
-        return result;
-      } catch (err) {
-        throw wrapError(err);
-      }
+          },
+          { memo: "noctis shield deposit", beforeBroadcast },
+        ),
+      );
+      await confirmPendingNotes().catch(() => undefined);
+      return result;
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.noteTrees() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.tusdtBalance(meAddress) });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+    () => [noctisKeys.noteTrees(), noctisKeys.tusdtBalance(meAddress), EVENTS],
+  );
 }
 
 /**
  * Spends a stored shielded note into the anonymous Noctis account balance using a browser Groth16 proof.
  */
 export function useShieldToBalance() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<TxResult, { note: StoredNote; onStep?: (step: ShieldSpendStep) => void }>(
+    async ({ note, onStep }) => {
+      if (!noctisAddress) throw new Error(NEED_NOCTIS);
 
-  return useMutation<
-    TxResult,
-    Error,
-    { note: StoredNote; onStep?: (step: ShieldSpendStep) => void }
-  >({
-    mutationFn: async ({ note, onStep }) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
+      onStep?.("tree");
+      const tree = await readNoteTree(note.denom);
 
-        onStep?.("tree");
-        const tree = await readNoteTree(note.denom);
+      onStep?.("prove");
+      const { prove } = await import("../zk");
+      const identity = restoreNoteIdentity(note.secret);
+      const scope = noteScopeText(BigInt(note.denom));
+      const proof = await prove(identity, tree.leaves, tree.root, noctisAddress, scope, ZK_ARTIFACTS);
 
-        onStep?.("prove");
-        const { prove } = await import("../zk");
-        const identity = restoreNoteIdentity(note.secret);
-        const proof = await prove(
-          identity,
-          tree.leaves,
-          tree.root,
-          noctisAddress,
-          noteScopeText(BigInt(note.denom)),
-          ZK_ARTIFACTS,
-        );
-
-        onStep?.("submit");
-        const client = await getNoctisClient();
-        const tx = await unlessAlreadyDone(
-          () =>
-            executeAsNoctis(
-              client,
-              noctisAddress,
-              DEPLOYMENT.contracts.noctis,
-              { shield_to_balance: { denom: note.denom, proof } },
-              { memo: "noctis shield to balance" },
-            ),
-          () => queryNullifierUsed(proof.nullifier),
-        );
-
-        markNoteSpent(note.commitment, tx.txHash || undefined);
-        onStep?.("done");
-        return tx;
-      } catch (err) {
-        throw wrapError(err);
-      }
+      onStep?.("submit");
+      const tx = await unlessAlreadyDone(
+        () =>
+          asNoctis(
+            DEPLOYMENT.contracts.noctis,
+            { shield_to_balance: { denom: note.denom, proof } },
+            { memo: "noctis shield to balance" },
+          ),
+        () => queryNullifierUsed(proof.nullifier),
+      );
+      markNoteSpent(note.commitment, tx.txHash || undefined);
+      onStep?.("done");
+      return tx;
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.noteTrees() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+    () => [noctisKeys.account(noctisAddress), noctisKeys.noteTrees(), EVENTS],
+  );
 }
 
 /**
@@ -826,41 +621,25 @@ export function useShieldToBalance() {
  * and saves the generated note secrets to the local vault.
  */
 export function useBalanceToShield() {
-  const qc = useQueryClient();
-  const { noctisAddress, getNoctisClient } = useNoctisWallet();
-
-  return useMutation<ShieldNotesResult, Error, ShieldNotesInput>({
-    mutationFn: async (input) => {
-      try {
-        if (!noctisAddress) {
-          throw new Error("Derive your anonymous Noctis identity first.");
-        }
-        const denoms = normalizeDenoms(input);
-        const created = denoms.map((d) => createNoteSecret(d, input.label).note);
-        const noteMsgs = created.map(({ denom, commitment }) => ({ denom, commitment }));
-
-        const client = await getNoctisClient();
-        const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
-          executeAsNoctis(
-            client,
-            noctisAddress,
-            DEPLOYMENT.contracts.noctis,
-            { balance_to_shield: { notes: noteMsgs } },
-            { memo: "noctis balance to shield", beforeBroadcast },
-          ),
-        );
-        await confirmPendingNotes().catch(() => undefined);
-        return result;
-      } catch (err) {
-        throw wrapError(err);
-      }
+  const { noctisAddress, asNoctis } = useSigners();
+  return useTxMutation<ShieldNotesResult, ShieldNotesInput>(
+    async (input) => {
+      if (!noctisAddress) throw new Error(NEED_NOCTIS);
+      const denoms = normalizeDenoms(input);
+      const created = denoms.map((d) => createNoteSecret(d, input.label).note);
+      const noteMsgs = created.map(({ denom, commitment }) => ({ denom, commitment }));
+      const result = await broadcastWithPendingNotes(created, (beforeBroadcast) =>
+        asNoctis(
+          DEPLOYMENT.contracts.noctis,
+          { balance_to_shield: { notes: noteMsgs } },
+          { memo: "noctis balance to shield", beforeBroadcast },
+        ),
+      );
+      await confirmPendingNotes().catch(() => undefined);
+      return result;
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.account(noctisAddress) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.noteTrees() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+    () => [noctisKeys.account(noctisAddress), noctisKeys.noteTrees(), EVENTS],
+  );
 }
 
 /**
@@ -868,137 +647,84 @@ export function useBalanceToShield() {
  * tUSDT via `POST /shield-withdraw` so the anonymous account never signs the withdrawal.
  */
 export function useShieldWithdraw() {
-  const qc = useQueryClient();
-
-  return useMutation<
+  return useTxMutation<
     TxResult,
-    Error,
     { note: StoredNote; recipient: string; onStep?: (step: ShieldWithdrawStep) => void }
-  >({
-    mutationFn: async ({ note, recipient, onStep }) => {
-      try {
-        const trimmedRecipient = recipient.trim();
-        if (!trimmedRecipient.startsWith("me1")) {
-          throw new Error("Recipient must be a valid me1 address with an active ME ID.");
-        }
-
-        onStep?.("tree");
-        const tree = await readNoteTree(note.denom);
-
-        onStep?.("prove");
-        const { prove } = await import("../zk");
-        const identity = restoreNoteIdentity(note.secret);
-        const proof = await prove(
-          identity,
-          tree.leaves,
-          tree.root,
-          trimmedRecipient,
-          noteScopeText(BigInt(note.denom)),
-          ZK_ARTIFACTS,
-        );
-
-        onStep?.("relay");
-        const tx = await unlessAlreadyDone(
-          async () => relayedTx(await relayShieldWithdraw(note.denom, proof, trimmedRecipient)),
-          () => queryNullifierUsed(proof.nullifier),
-        );
-        markNoteSpent(note.commitment, tx.txHash || undefined);
-        onStep?.("done");
-        return tx;
-      } catch (err) {
-        throw wrapError(err);
+  >(
+    async ({ note, recipient, onStep }) => {
+      const trimmedRecipient = recipient.trim();
+      if (!trimmedRecipient.startsWith("me1")) {
+        throw new Error("Recipient must be a valid me1 address with an active ME ID.");
       }
+
+      onStep?.("tree");
+      const tree = await readNoteTree(note.denom);
+
+      onStep?.("prove");
+      const { prove } = await import("../zk");
+      const identity = restoreNoteIdentity(note.secret);
+      const scope = noteScopeText(BigInt(note.denom));
+      const proof = await prove(identity, tree.leaves, tree.root, trimmedRecipient, scope, ZK_ARTIFACTS);
+
+      onStep?.("relay");
+      const tx = await unlessAlreadyDone(
+        async () => relayedTx(await relayShieldWithdraw(note.denom, proof, trimmedRecipient)),
+        () => queryNullifierUsed(proof.nullifier),
+      );
+      markNoteSpent(note.commitment, tx.txHash || undefined);
+      onStep?.("done");
+      return tx;
     },
-    onSuccess: (_res, vars) => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.noteTrees() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.tusdtBalance(vars.recipient.trim()) });
-      void qc.invalidateQueries({ queryKey: noctisKeys.relayerHealth() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+    (vars) => [
+      noctisKeys.noteTrees(),
+      noctisKeys.tusdtBalance(vars.recipient.trim()),
+      noctisKeys.relayerHealth(),
+      EVENTS,
+    ],
+  );
 }
 
 /** Admin: adds an allowlisted PayLater merchant using the admin ME ID wallet. */
 export function useAddMerchant() {
-  const qc = useQueryClient();
-  const { meAddress, getMeClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { address: string; name: string }>({
-    mutationFn: async ({ address, name }) => {
-      try {
-        if (!meAddress) throw new Error("Connect your admin ME ID wallet in Keplr first.");
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.noctis,
-          { add_merchant: { address, name } },
-          { memo: "noctis add merchant" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.merchants() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { asMe } = useSigners();
+  return useTxMutation<TxResult, { address: string; name: string }>(
+    ({ address, name }) =>
+      asMe(
+        DEPLOYMENT.contracts.noctis,
+        { add_merchant: { address, name } },
+        { memo: "noctis add merchant" },
+        NEED_ADMIN,
+      ),
+    () => [noctisKeys.merchants(), EVENTS],
+  );
 }
 
 /** Admin: removes an allowlisted PayLater merchant using the admin ME ID wallet. */
 export function useRemoveMerchant() {
-  const qc = useQueryClient();
-  const { meAddress, getMeClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { address: string }>({
-    mutationFn: async ({ address }) => {
-      try {
-        if (!meAddress) throw new Error("Connect your admin ME ID wallet in Keplr first.");
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.noctis,
-          { remove_merchant: { address } },
-          { memo: "noctis remove merchant" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.merchants() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { asMe } = useSigners();
+  return useTxMutation<TxResult, { address: string }>(
+    ({ address }) =>
+      asMe(
+        DEPLOYMENT.contracts.noctis,
+        { remove_merchant: { address } },
+        { memo: "noctis remove merchant" },
+        NEED_ADMIN,
+      ),
+    () => [noctisKeys.merchants(), EVENTS],
+  );
 }
 
 /** Admin: pauses or unpauses new credit and deposits using the admin ME ID wallet. */
 export function useSetPaused() {
-  const qc = useQueryClient();
-  const { meAddress, getMeClient } = useNoctisWallet();
-
-  return useMutation<TxResult, Error, { paused: boolean }>({
-    mutationFn: async ({ paused }) => {
-      try {
-        if (!meAddress) throw new Error("Connect your admin ME ID wallet in Keplr first.");
-        const client = await getMeClient();
-        return await executeContract(
-          client,
-          meAddress,
-          DEPLOYMENT.contracts.noctis,
-          { set_paused: { paused } },
-          { memo: paused ? "noctis pause" : "noctis unpause" },
-        );
-      } catch (err) {
-        throw wrapError(err);
-      }
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: noctisKeys.stats() });
-      void qc.invalidateQueries({ queryKey: noctisKeys.config() });
-      void qc.invalidateQueries({ queryKey: ["noctis", "relayerEvents"] });
-    },
-  });
+  const { asMe } = useSigners();
+  return useTxMutation<TxResult, { paused: boolean }>(
+    ({ paused }) =>
+      asMe(
+        DEPLOYMENT.contracts.noctis,
+        { set_paused: { paused } },
+        { memo: paused ? "noctis pause" : "noctis unpause" },
+        NEED_ADMIN,
+      ),
+    () => [noctisKeys.stats(), noctisKeys.config(), EVENTS],
+  );
 }
