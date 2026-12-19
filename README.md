@@ -4,6 +4,8 @@ Private buy now, pay later on ME Network. One verified human (ME ID, KYC level 2
 
 Entry for the Meta Earth HARBOR hackathon, Track 1 (on-chain finance). Everything runs on ME testnet (`mechain_400-1`) with tUSDT, a test stablecoin.
 
+Web app: https://noctisfinance.vercel.app
+
 ## How it works
 
 1. **Register.** The ME ID wallet sends one tx. The contract reads the DID with the Stargate query `/metaearth.did.Query/Did`, checks that it is active with KYC level 2, and adds a Semaphore identity commitment to an on-chain Merkle tree (LeanIMT, Poseidon, depth 20).
@@ -34,7 +36,9 @@ Demo timing: 1 month = 2 minutes, grace period = 2 minutes.
 | tUSDT | 196 | `me16a68pskywpvqx34ngsg4peum40d0xq3x0zm0y2ujmgjwfd7wsq6q49rt53` |
 | Noctis | 197 | `me1zsfmlg3qjgl6ksagsxdkklmgzu4ferjz7ukpenax0y6w8sj4cujqlmzzfh` |
 
-Both are instantiated without a migrate admin. The admin key can only manage the merchant allowlist and pause new credit; repayment always works. Every deploy tx is in `deployments/testnet.json`.
+Relayer (fee granter) `me10042er05xgvegchc2mryacx26n498c7w67gfjj`, keeper `me1s6t034smvxksnqqyne4p6l8dg29ukhatvmgfxh`.
+
+Both contracts are instantiated without a migrate admin. The admin key can only manage the merchant allowlist and pause new credit; repayment always works. Every deploy tx is in `deployments/testnet.json`.
 
 Measured on testnet: proof verification about 440,000 gas, tree insert about 190,000 gas, wasm 773,049 bytes after optimization.
 
@@ -44,7 +48,8 @@ Requirements: Node 24, pnpm 11, Rust 1.81 with the `wasm32-unknown-unknown` targ
 
 ```bash
 pnpm install
-pnpm check          # contract tests, relayer tests, type check
+pnpm check          # contract tests, relayer tests, web tests, type check
+pnpm dev            # web app on http://localhost:3000; set NEXT_PUBLIC_RELAYER_URL to the backend URL
 pnpm build:wasm     # optimized wasm in artifacts/, fails on float instructions or size over the limit
 ```
 
