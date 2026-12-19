@@ -22,9 +22,23 @@ test("every price fits the tier-0 limit and allows at least the 1-month tenor", 
   }
 });
 
-test("the catalog shows both short and long tenors", () => {
-  const counts = new Set(STORE_ITEMS.map((i) => allowedTenors(i.price, T).length));
-  assert.ok(counts.has(1) && counts.has(4));
+test("the catalog is the confirmed tier-0 list of digital and IT goods", () => {
+  assert.deepEqual(
+    STORE_ITEMS.map((i) => [i.name, i.price]),
+    [
+      ["Cloud VPS, 1 month", 5n * T],
+      ["RPC API credits", 10n * T],
+      ["Domain name, 1 year", 12n * T],
+      ["Cloud VPS, 3 months", 15n * T],
+      ["Security key (FIDO2)", 20n * T],
+    ],
+  );
+});
+
+test("the catalog shows short-only and 12-month items", () => {
+  const tenors = STORE_ITEMS.map((i) => allowedTenors(i.price, T));
+  assert.ok(tenors.some((t) => !t.includes(6)), "an item for short tenors only");
+  assert.ok(tenors.some((t) => t.includes(12)), "an item that allows 12 months");
 });
 
 test("findItem returns the item for a slug and undefined for an unknown slug", () => {
