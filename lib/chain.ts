@@ -210,6 +210,11 @@ export function queryNotes(
   });
 }
 
+/** Every note commitment of `denom` in insertion order, read up to the tree size. */
+export async function queryAllNotes(denom: string | bigint): Promise<string[]> {
+  return (await readNoteTree(denom)).leaves;
+}
+
 /** The note tree root of `denom` with exactly the note commitments it covers, to rebuild the Semaphore group. */
 export function readNoteTree(denom: string | bigint): Promise<TreeSnapshot> {
   return snapshotTree(
