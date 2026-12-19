@@ -52,10 +52,12 @@ export interface MerchantResponse {
   name: string;
 }
 
+/** `alreadyDone` marks a retry whose earlier tx landed with a lost answer; then `txHash` is empty. */
 export interface TxResult {
   txHash: string;
   height?: number;
   gasUsed?: number;
+  alreadyDone?: boolean;
 }
 
 export interface NoctisSignerBundle {

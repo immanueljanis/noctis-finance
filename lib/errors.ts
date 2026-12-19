@@ -24,6 +24,27 @@ export class RelayerError extends Error {
   }
 }
 
+/** What a spend or an account open returns when an earlier tx, whose answer was lost, already did the work. */
+export const ALREADY_DONE = { txHash: "", alreadyDone: true } as const;
+
+/**
+ * Runs `attempt`. A lost answer (timeout, restart) can hide a tx that landed, and its retry then fails with
+ * NullifierUsed or AccountExists. On those two errors only, `confirm` reads the chain: when it shows the work done,
+ * this returns ALREADY_DONE; otherwise the original error stands.
+ */
+export async function unlessAlreadyDone<T>(
+  attempt: () => Promise<T>,
+  confirm: () => Promise<boolean>,
+): Promise<T | typeof ALREADY_DONE> {
+  try {
+    return await attempt();
+  } catch (err) {
+    const text = err instanceof Error ? err.message : String(err);
+    if (/NullifierUsed|AccountExists/.test(text) && (await confirm().catch(() => false))) return ALREADY_DONE;
+    throw err;
+  }
+}
+
 /** Extracts a clean, user-readable message from CosmWasm, Cosmos SDK, Keplr, or Relayer errors. */
 export function parseContractError(err: unknown): string {
   if (err instanceof RelayerError) {

@@ -13,6 +13,7 @@ import {
   queryMemberTree,
   queryMerchants,
   queryNoteTree,
+  queryNullifierUsed,
   queryOpenPlans,
   queryPlans,
   queryPool,
@@ -46,8 +47,10 @@ import {
   relayGrantFees,
   relayOpenAccount,
   relayShieldWithdraw,
+  type RelayedTxResponse,
   type RelayerEventsFilter,
 } from "../relayer";
+import { unlessAlreadyDone } from "../errors";
 import type { TreeResponse } from "../types";
 import { useNoctisWallet } from "../wallet";
 
@@ -105,6 +108,10 @@ function normalizeDenoms(input: ShieldNotesInput): bigint[] {
 
 function wrapError(err: unknown): Error {
   return new Error(parseContractError(err));
+}
+
+function relayedTx(relayed: RelayedTxResponse): TxResult {
+  return { txHash: relayed.tx, height: relayed.height, gasUsed: relayed.gasUsed };
 }
 
 // ============================================================================
@@ -407,14 +414,12 @@ export function useOpenAnonymousAccount() {
         );
 
         vars?.onStep?.("relay");
-        const relayed = await relayOpenAccount(noctisAddress, proof);
+        const tx = await unlessAlreadyDone(
+          async () => relayedTx(await relayOpenAccount(noctisAddress, proof)),
+          async () => (await queryAccount(noctisAddress))?.account.nullifier === proof.nullifier,
+        );
         vars?.onStep?.("done");
-
-        return {
-          txHash: relayed.tx,
-          height: relayed.height,
-          gasUsed: relayed.gasUsed,
-        };
+        return tx;
       } catch (err) {
         throw wrapError(err);
       }
@@ -440,12 +445,7 @@ export function useRequestFeeGrant() {
         if (!account) {
           throw new Error("Derive your anonymous Noctis identity first.");
         }
-        const relayed = await relayGrantFees(account);
-        return {
-          txHash: relayed.tx,
-          height: relayed.height,
-          gasUsed: relayed.gasUsed,
-        };
+        return relayedTx(await relayGrantFees(account));
       } catch (err) {
         throw wrapError(err);
       }
@@ -794,15 +794,19 @@ export function useShieldToBalance() {
 
         onStep?.("submit");
         const client = await getNoctisClient();
-        const tx = await executeAsNoctis(
-          client,
-          noctisAddress,
-          DEPLOYMENT.contracts.noctis,
-          { shield_to_balance: { denom: note.denom, proof } },
-          { memo: "noctis shield to balance" },
+        const tx = await unlessAlreadyDone(
+          () =>
+            executeAsNoctis(
+              client,
+              noctisAddress,
+              DEPLOYMENT.contracts.noctis,
+              { shield_to_balance: { denom: note.denom, proof } },
+              { memo: "noctis shield to balance" },
+            ),
+          () => queryNullifierUsed(proof.nullifier),
         );
 
-        markNoteSpent(note.commitment, tx.txHash);
+        markNoteSpent(note.commitment, tx.txHash || undefined);
         onStep?.("done");
         return tx;
       } catch (err) {
@@ -894,15 +898,13 @@ export function useShieldWithdraw() {
         );
 
         onStep?.("relay");
-        const relayed = await relayShieldWithdraw(note.denom, proof, trimmedRecipient);
-        markNoteSpent(note.commitment, relayed.tx);
+        const tx = await unlessAlreadyDone(
+          async () => relayedTx(await relayShieldWithdraw(note.denom, proof, trimmedRecipient)),
+          () => queryNullifierUsed(proof.nullifier),
+        );
+        markNoteSpent(note.commitment, tx.txHash || undefined);
         onStep?.("done");
-
-        return {
-          txHash: relayed.tx,
-          height: relayed.height,
-          gasUsed: relayed.gasUsed,
-        };
+        return tx;
       } catch (err) {
         throw wrapError(err);
       }

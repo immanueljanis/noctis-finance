@@ -168,6 +168,7 @@ function AccountConsoleBody() {
         }
       };
       const res = await openAccount.mutateAsync({ onStep });
+      if (res.alreadyDone) setOpenStepDetail("Already open · an earlier request landed");
       setOpenState({ status: "done", hash: res.txHash });
     } catch (err) {
       setOpenStepDetail(undefined);
