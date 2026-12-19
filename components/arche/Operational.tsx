@@ -24,7 +24,7 @@ export function Operational() {
             src={ASSETS.operational}
             width={2944}
             height={1394}
-            className="relative z-[1] object-cover object-right phone:rotate-180"
+            className="relative object-cover object-right phone:rotate-180 phone:opacity-40"
           />
         </div>
         <div
