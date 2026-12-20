@@ -3,11 +3,12 @@ import { DEPLOYMENT } from "@/lib/deployment";
 import { explorerAddressUrl } from "@/lib/explorer";
 
 export const LINKS = {
-  dashboard: "/dashboard",
   account: "/account",
-  checkout: "/checkout",
+  store: "/store",
+  plans: "/plans",
   pool: "/pool",
-  shield: "/shield",
+  proof: "/proof",
+  privateTransfer: "/account#private-transfer",
   admin: "/admin",
   github: "https://github.com/immanueljanis/noctis-finance",
   noctisExplorer: explorerAddressUrl(DEPLOYMENT.contracts.noctis),
@@ -17,58 +18,57 @@ export const LINKS = {
 export const NAV_LINKS = [
   { label: "Architecture", href: "#architecture" },
   { label: "Process", href: "#process" },
-  { label: "Dashboard", href: LINKS.dashboard },
-  { label: "Account", href: LINKS.account },
-  { label: "Pool", href: LINKS.pool },
-  { label: "Shield", href: LINKS.shield },
+  { label: "Store", href: LINKS.store },
+  { label: "Lend", href: LINKS.pool },
+  { label: "Proof", href: LINKS.proof },
 ] as const;
 
 export const PRIMARY = {
-  label: "Open App",
-  hoverLabel: "Prove ZK",
+  label: "Open app",
+  hoverLabel: "Verify once",
   href: LINKS.account,
 } as const;
 
 export const PRIMARY_SHORT = {
-  label: "Open App",
-  hoverLabel: "Prove ZK",
+  label: "Open app",
+  hoverLabel: "Verify once",
   href: LINKS.account,
 } as const;
 
 export const SECONDARY = {
-  label: "Live Pool",
-  hoverLabel: "Inspect",
-  href: LINKS.dashboard,
+  label: "See Proof",
+  hoverLabel: "On Chain",
+  href: LINKS.proof,
 } as const;
 
 export const SECONDARY_SHORT = {
-  label: "Live Pool",
-  hoverLabel: "Inspect",
-  href: LINKS.dashboard,
+  label: "Proof",
+  hoverLabel: "On Chain",
+  href: LINKS.proof,
 } as const;
 
 export const CTA_PRIMARY = {
   label: "Open Account",
-  hoverLabel: "Prove ZK",
+  hoverLabel: "Verify once",
   href: LINKS.account,
 } as const;
 
 export const CTA_PRIMARY_SHORT = {
   label: "Open Account",
-  hoverLabel: "Prove ZK",
+  hoverLabel: "Verify once",
   href: LINKS.account,
 } as const;
 
 export const CTA_SECONDARY = {
   label: "Try Pay Later",
   hoverLabel: "1–12 MO",
-  href: LINKS.checkout,
+  href: LINKS.store,
 } as const;
 
 export const CTA_SECONDARY_SHORT = {
   label: "Pay Later",
   hoverLabel: "1–12 MO",
-  href: LINKS.checkout,
+  href: LINKS.store,
 } as const;
 
 export const HERO = {
@@ -96,10 +96,10 @@ export const CLIENTS = {
   ] satisfies readonly { name: string; icon: GlyphName }[],
   launch: [
     { href: LINKS.account, icon: "user", title: "Account", metric: "Open your credit line", tag: "01", accent: true },
-    { href: LINKS.checkout, icon: "card", title: "Pay Later", metric: "1, 3, 6 or 12 months", tag: "02" },
-    { href: LINKS.pool, icon: "pool", title: "Lender Pool", metric: "Earn 80% of fees", tag: "03" },
-    { href: LINKS.shield, icon: "note", title: "Private Notes", metric: "1 / 10 / 100 tUSDT", tag: "04" },
-    { href: LINKS.dashboard, icon: "dashboard", title: "Overview", metric: "Live Stats", tag: "05" },
+    { href: LINKS.store, icon: "card", title: "Pay Later", metric: "1, 3, 6 or 12 months", tag: "02" },
+    { href: LINKS.pool, icon: "pool", title: "Lend", metric: "Earn 80% of fees", tag: "03" },
+    { href: LINKS.privateTransfer, icon: "note", title: "Private Transfer", metric: "1 / 10 / 100 tUSDT", tag: "04" },
+    { href: LINKS.proof, icon: "dashboard", title: "Proof", metric: "Every tx on chain", tag: "05" },
   ] satisfies readonly {
     href: string;
     icon: GlyphName;
@@ -327,13 +327,13 @@ export const FOOTER = {
   rights: "© 2026 Noctis Finance. Live on ME Testnet (mechain_400-1).",
   columns: [
     [
-      { label: "Dashboard", href: LINKS.dashboard },
       { label: "Account", href: LINKS.account },
-      { label: "Checkout", href: LINKS.checkout },
-      { label: "Pool", href: LINKS.pool },
+      { label: "Store", href: LINKS.store },
+      { label: "My Plans", href: LINKS.plans },
+      { label: "Lend", href: LINKS.pool },
     ],
     [
-      { label: "Shield", href: LINKS.shield },
+      { label: "Proof", href: LINKS.proof },
       { label: "Admin", href: LINKS.admin },
       { label: "Noctis (197)", href: LINKS.noctisExplorer },
       { label: "tUSDT (196)", href: LINKS.tusdtExplorer },
