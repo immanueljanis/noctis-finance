@@ -44,7 +44,7 @@ test("a note with nothing to wait for is ready", () => {
 test("a deposit the chain has not confirmed waits for it first", () => {
   assert.equal(
     noteWaitText([{ reason: "not-in-tree" }, { reason: "delay", waitMs: 30_000 }], 10n * T),
-    "Waiting for the deposit to confirm.",
+    "Waiting for the transaction to confirm.",
   );
 });
 
@@ -58,15 +58,25 @@ test("a pool with only the person's own notes waits for another person, before t
       ],
       10n * T,
     ),
-    "Waiting for another person to add a 10 tUSDT note, so this transfer cannot be traced to you.",
+    "Waiting for another person to move 10 tUSDT privately, so this transfer cannot be traced to you.",
   );
 });
 
-test("a small pool names how many notes of that size it still needs", () => {
+test("a small pool names how many transfers of that size it still needs", () => {
   assert.equal(
     noteWaitText([{ reason: "small-set", size: 2, min: 3 }], 100n * T),
-    "Waiting until 3 notes of 100 tUSDT are in the pool (2 now), so this transfer cannot be traced to you.",
+    "Waiting until the privacy pool holds 3 transfers of 100 tUSDT (2 now), so this transfer cannot be traced to you.",
   );
+});
+
+test("no wait sentence uses the words the main page keeps out", () => {
+  const all = [
+    noteWaitText([{ reason: "not-in-tree" }], T),
+    noteWaitText([{ reason: "own-notes-only", size: 1 }], T),
+    noteWaitText([{ reason: "small-set", size: 1, min: 2 }], T),
+    noteWaitText([{ reason: "delay", waitMs: 1_000 }], T),
+  ].join(" ");
+  assert.doesNotMatch(all, /note|tree|commitment|nullifier|root|leaves/i);
 });
 
 test("the privacy delay shows the time left", () => {

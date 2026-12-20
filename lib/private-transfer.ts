@@ -50,13 +50,13 @@ export function noteWaitText(blocks: readonly SpendBlock[], denom: bigint | stri
   const size = `${BigInt(denom) / TUSDT} tUSDT`;
   const find = <R extends SpendBlock["reason"]>(reason: R) =>
     blocks.find((b): b is Extract<SpendBlock, { reason: R }> => b.reason === reason);
-  if (find("not-in-tree")) return "Waiting for the deposit to confirm.";
+  if (find("not-in-tree")) return "Waiting for the transaction to confirm.";
   if (find("own-notes-only")) {
-    return `Waiting for another person to add a ${size} note, so this transfer cannot be traced to you.`;
+    return `Waiting for another person to move ${size} privately, so this transfer cannot be traced to you.`;
   }
   const small = find("small-set");
   if (small) {
-    return `Waiting until ${small.min} notes of ${size} are in the pool (${small.size} now), so this transfer cannot be traced to you.`;
+    return `Waiting until the privacy pool holds ${small.min} transfers of ${size} (${small.size} now), so this transfer cannot be traced to you.`;
   }
   const delay = find("delay");
   if (delay) {

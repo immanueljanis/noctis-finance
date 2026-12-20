@@ -21,7 +21,8 @@ import {
 } from "@/lib/hooks/useNoctis";
 import { TUSDT } from "@/lib/noctis";
 import type { StoredNote } from "@/lib/notes-store";
-import { spendBlockText, spendBlocks } from "@/lib/shield-guard";
+import { noteWaitText } from "@/lib/private-transfer";
+import { spendBlocks } from "@/lib/shield-guard";
 
 export type SpendReceipt = {
   kind: "balance" | "withdraw";
@@ -108,16 +109,12 @@ export function NoteVaultItem({
       : null;
   const treeReady = blocks !== null && blocks.length === 0;
   const blockNotice = blocks === null ? (
-    <span className="arche-mono text-[11px] text-app-muted">Checking the anonymity set…</span>
+    <span className="arche-mono text-[11px] text-app-muted">Checking the privacy pool…</span>
   ) : blocks.length > 0 ? (
-    <ul className="arche-mono flex flex-col gap-[4px] border border-app-expired bg-app-expired/10 px-[10px] py-[8px] text-[11px] text-app-expired-ink">
-      {blocks.map((b) => (
-        <li key={b.reason} className="flex items-start gap-[6px]">
-          <Glyph name={b.reason === "delay" ? "clock" : "lock"} size={12} className="mt-[2px] shrink-0" />
-          {spendBlockText(b)}
-        </li>
-      ))}
-    </ul>
+    <p className="arche-mono flex items-start gap-[6px] border border-app-expired bg-app-expired/10 px-[10px] py-[8px] text-[11px] text-app-expired-ink">
+      <Glyph name={blocks[0].reason === "delay" ? "clock" : "lock"} size={12} className="mt-[2px] shrink-0" />
+      {noteWaitText(blocks, note.denom)}
+    </p>
   ) : null;
   const trimmedRecipient = recipient.trim();
   const recipientValid = /^me1[a-z0-9]{20,}$/.test(trimmedRecipient);
@@ -145,20 +142,20 @@ export function NoteVaultItem({
   async function handleClaimToBalance() {
     if (!canClaim || !noctisAddress) return;
     setClaimStep({ status: "proving" });
-    setClaimStageDetail("Loading tree…");
+    setClaimStageDetail("Reading the privacy pool…");
     try {
       const tx = await shieldToBalance.mutateAsync({
         note,
         onStep: (step: ShieldSpendStep) => {
           if (step === "tree") {
             setClaimStep({ status: "proving" });
-            setClaimStageDetail("Loading Merkle tree…");
+            setClaimStageDetail("Reading the privacy pool…");
           } else if (step === "prove") {
             setClaimStep({ status: "proving" });
-            setClaimStageDetail("Proving Groth16…");
+            setClaimStageDetail("Building the privacy proof, about 10 to 20 seconds…");
           } else if (step === "submit") {
             setClaimStep({ status: "signing" });
-            setClaimStageDetail("Submitting shield_to_balance…");
+            setClaimStageDetail("Sending…");
           } else if (step === "done") {
             setClaimStageDetail("Credited to balance.");
           }
@@ -186,7 +183,7 @@ export function NoteVaultItem({
   async function handleGaslessWithdraw() {
     if (!canWithdraw) return;
     setWithdrawStep({ status: "proving" });
-    setWithdrawStageDetail("Loading tree…");
+    setWithdrawStageDetail("Reading the privacy pool…");
     try {
       const tx = await shieldWithdraw.mutateAsync({
         note,
@@ -194,13 +191,13 @@ export function NoteVaultItem({
         onStep: (step: ShieldWithdrawStep) => {
           if (step === "tree") {
             setWithdrawStep({ status: "proving" });
-            setWithdrawStageDetail("Loading Merkle tree…");
+            setWithdrawStageDetail("Reading the privacy pool…");
           } else if (step === "prove") {
             setWithdrawStep({ status: "proving" });
-            setWithdrawStageDetail("Proving Groth16…");
+            setWithdrawStageDetail("Building the privacy proof, about 10 to 20 seconds…");
           } else if (step === "relay") {
             setWithdrawStep({ status: "relaying" });
-            setWithdrawStageDetail("Relaying /shield-withdraw…");
+            setWithdrawStageDetail("Sending…");
           } else if (step === "done") {
             setWithdrawStageDetail("Payout confirmed.");
           }
@@ -229,10 +226,8 @@ export function NoteVaultItem({
     <article className="relative bg-white p-[16px] phone:p-[14px]">
       <Square className="pointer-events-none" />
       <div className="relative flex flex-col gap-[12px]">
-        {/* Crisp Bearer-Note Row */}
         <div className="flex flex-wrap items-center justify-between gap-[14px]">
           <div className="flex min-w-0 flex-1 items-center gap-[14px] phone:w-full">
-            {/* Visual Denomination Stamp */}
             <div
               className={`relative flex h-[54px] w-[66px] shrink-0 flex-col items-center justify-center border border-dashed ${
                 note.spent
@@ -252,10 +247,8 @@ export function NoteVaultItem({
               </span>
             </div>
 
-            {/* Metadata Stack */}
             <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
               <div className="flex flex-wrap items-center gap-[8px]">
-                {/* Status dot + label */}
                 <span className="arche-mono inline-flex items-center gap-[5px] text-[11px] font-semibold uppercase tracking-[0.05em] text-black">
                   <span
                     className={`inline-block size-[6px] rounded-full ${
@@ -265,7 +258,6 @@ export function NoteVaultItem({
                   {note.spent ? "Spent" : note.status === "pending" ? "Pending" : "Unspent"}
                 </span>
 
-                {/* Tree readiness chip */}
                 {!note.spent && (
                   <span
                     className={`arche-mono inline-flex h-[18px] items-center gap-[4px] border px-[6px] text-[10px] font-medium uppercase tracking-[0.05em] ${
@@ -275,12 +267,12 @@ export function NoteVaultItem({
                     }`}
                   >
                     {treeReady
-                      ? "LIVE"
+                      ? "READY"
                       : blocks?.[0]?.reason === "delay"
                         ? `WAIT ${Math.ceil(blocks[0].waitMs / 1000)}s`
                         : blocks === null
                           ? "…"
-                          : "LOCKED"}
+                          : "WAITING"}
                   </span>
                 )}
 
@@ -300,7 +292,7 @@ export function NoteVaultItem({
                   type="button"
                   onClick={copyCommitment}
                   title={note.commitment}
-                  aria-label={copiedCommitment ? "Commitment copied" : "Copy commitment"}
+                  aria-label={copiedCommitment ? "Note ID copied" : "Copy note ID"}
                   className="app-focus arche-mono inline-flex cursor-pointer items-center gap-[5px] text-[11px] text-app-muted transition-colors hover:text-arche-accent"
                 >
                   <span>{shortAddress(note.commitment, 8, 5)}</span>
@@ -325,7 +317,6 @@ export function NoteVaultItem({
             </div>
           </div>
 
-          {/* 2 Clean Icon-Led Action Buttons */}
           {!note.spent && (
             <div className="flex shrink-0 items-center gap-[8px] phone:w-full">
               <button
@@ -361,27 +352,26 @@ export function NoteVaultItem({
           )}
         </div>
 
-        {/* Inline Drawer 1: Claim → Noctis Balance */}
         {!note.spent && drawer === "balance" && (
           <div className="flex flex-col gap-[12px] border border-dashed border-arche-accent/60 bg-app-wash p-[14px]">
             <div className="flex flex-wrap items-center justify-between gap-[8px]">
               <span className="arche-mono inline-flex items-center gap-[6px] text-[11px] font-semibold uppercase tracking-[0.05em] text-arche-accent">
                 <Glyph name="key" size={13} />
-                Claim {denomLabel} → Balance
+                Add {denomLabel} to balance
               </span>
-              <Badge tone="neutral">ZK · Gasless</Badge>
+              <Badge tone="neutral">Gasless</Badge>
             </div>
 
             {!noctisAddress ? (
               <div className="flex flex-wrap items-center justify-between gap-[10px] border border-dashed border-arche-line bg-white px-[12px] py-[10px]">
                 <span className="arche-mono text-[11px] text-app-muted">
-                  Derive Noctis identity first
+                  Unlock your private account first
                 </span>
                 <ActionButton
                   tone="accent"
                   size="small"
-                  label={deriving ? "Deriving…" : "Derive ID"}
-                  hoverLabel="Keplr sign"
+                  label={deriving ? "Check Keplr…" : "Unlock"}
+                  hoverLabel="One signature"
                   disabled={deriving}
                   onClick={() => void onDeriveIdentity()}
                 />
@@ -392,7 +382,7 @@ export function NoteVaultItem({
                 {hasNoctisAccount ? (
                   <Badge tone="accent">Active</Badge>
                 ) : (
-                  <Badge tone="expired">Open on /account</Badge>
+                  <Badge tone="expired">Finish setup first</Badge>
                 )}
               </div>
             )}
@@ -402,7 +392,7 @@ export function NoteVaultItem({
             <ol>
               <TxStep
                 index={1}
-                label="shield_to_balance"
+                label="Add to balance"
                 state={claimStep}
                 detail={claimStageDetail}
               />
@@ -418,7 +408,7 @@ export function NoteVaultItem({
                     : "Submitting…"
                   : `Claim ${denomStamp}`
               }
-              hoverLabel={shieldToBalance.isPending ? "Working…" : "Gasless ZK"}
+              hoverLabel={shieldToBalance.isPending ? "Working…" : "Gasless"}
               disabled={!canClaim}
               onClick={() => void handleClaimToBalance()}
               className="self-start"
@@ -426,15 +416,14 @@ export function NoteVaultItem({
           </div>
         )}
 
-        {/* Inline Drawer 2: Gasless Withdraw → ME ID Wallet */}
         {!note.spent && drawer === "withdraw" && (
           <div className="flex flex-col gap-[12px] border border-dashed border-arche-line bg-arche-bg p-[14px]">
             <div className="flex flex-wrap items-center justify-between gap-[8px]">
               <span className="arche-mono inline-flex items-center gap-[6px] text-[11px] font-semibold uppercase tracking-[0.05em] text-black">
                 <Glyph name="send" size={13} />
-                Withdraw {denomLabel} → ME ID
+                Send {denomLabel} to a wallet
               </span>
-              <Badge tone="live">Relayer Paid</Badge>
+              <Badge tone="live">Noctis pays gas</Badge>
             </div>
 
             <div className="flex flex-col gap-[6px]">
@@ -443,7 +432,7 @@ export function NoteVaultItem({
                   htmlFor={recipientInputId}
                   className="arche-mono text-[11px] uppercase tracking-[0.05em] text-app-muted"
                 >
-                  Active ME ID recipient
+                  Wallet that receives it
                 </label>
                 {meAddress && trimmedRecipient !== meAddress && (
                   <button
@@ -484,7 +473,7 @@ export function NoteVaultItem({
             <ol>
               <TxStep
                 index={1}
-                label="POST /shield-withdraw"
+                label="Send to wallet"
                 state={withdrawStep}
                 detail={withdrawStageDetail}
               />
@@ -500,7 +489,7 @@ export function NoteVaultItem({
                     : "Relaying…"
                   : `Withdraw ${denomStamp}`
               }
-              hoverLabel={shieldWithdraw.isPending ? "Working…" : "Gasless ZK"}
+              hoverLabel={shieldWithdraw.isPending ? "Working…" : "Gasless"}
               disabled={!canWithdraw}
               onClick={() => void handleGaslessWithdraw()}
               className="self-start"
