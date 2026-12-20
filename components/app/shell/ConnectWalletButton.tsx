@@ -155,7 +155,7 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
                 ) : (
                   <p className="arche-mono mt-[4px] max-w-[240px] text-[11px] leading-[16px] whitespace-normal text-app-muted">
                     {status === "locked"
-                      ? "Your keys stay only in this browser tab. One signature unlocks it."
+                      ? "Your keys stay only in this browser tab. Sign in Keplr to unlock it."
                       : needsSetup
                         ? "Create it once from this wallet. Stores see only the private account."
                         : "Checking…"}

@@ -32,12 +32,19 @@ export function AccountStateCard({ view }: { view: AccountStatusView }) {
   if (status === "ready" && view.account && view.noctisAddress) {
     return <AccountSummary account={view.account} noctisAddress={view.noctisAddress} />;
   }
-  if (status === "new" || status === "unopened" || (setupStarted && view.meAddress)) {
+  if (status === "new" || status === "unopened" || (setupStarted && status !== "locked" && view.meAddress)) {
     return <SetupFlow status={status} onStart={() => setSetupStarted(true)} />;
   }
   if (status === "no-keplr") return <NoKeplrCard />;
   if (status === "disconnected") return <ConnectCard />;
   if (status === "locked") return <UnlockCard />;
+  if (view.failed) {
+    return (
+      <Panel eyebrow="Account" title="ME testnet did not answer" description="Your account could not be read. Your funds are safe.">
+        <ActionButton size="large" tone="secondary" label="Try again" onClick={view.retry} className="self-start" />
+      </Panel>
+    );
+  }
   return (
     <Panel eyebrow="Account" title="Checking your account">
       <Loading label="Reading your account on ME testnet…" />
@@ -89,13 +96,13 @@ function UnlockCard() {
     <Panel
       eyebrow="Welcome back"
       title="Unlock your account"
-      description="Your keys stay only in this browser tab, so each new tab asks for one signature. It costs no gas."
+      description="Your keys stay only in this browser tab, so a new tab asks you to sign again. It costs no gas."
     >
       <ActionButton
         size="large"
         tone="accent"
         label={deriving ? "Check Keplr…" : "Unlock your account"}
-        hoverLabel="One signature, no gas"
+        hoverLabel="Sign in Keplr, no gas"
         disabled={deriving}
         onClick={() => void deriveIdentity()}
         className="self-start"
@@ -132,7 +139,7 @@ async function untilRendered(ref: RefObject<string | null>, address: string): Pr
  * Each run reads the chain first and skips a step that is already done, so a retry resumes at the failed step.
  */
 function SetupFlow({ status, onStart }: { status: AccountStatus; onStart: () => void }) {
-  const { meAddress, noctisAddress, identityCommitment, deriveIdentity } = useNoctisWallet();
+  const { meAddress, noctisAddress, identityCommitment, deriveIdentity, error: walletError } = useNoctisWallet();
   const isRegistered = useIsRegistered(meAddress);
   const memberTree = useMemberTree();
   const config = useProtocolConfig();
@@ -230,6 +237,11 @@ function SetupFlow({ status, onStart }: { status: AccountStatus; onStart: () => 
           ))}
         </ol>
 
+        {local.keys.status === "failed" && walletError && (
+          <p role="alert" className="arche-mono text-[12px] leading-[18px] text-app-alert">
+            {walletError}
+          </p>
+        )}
         {relayer.isError && (
           <p className="arche-mono inline-flex items-start gap-[8px] text-[12px] leading-[18px] text-app-expired-ink">
             <Glyph name="alert" size={14} className="mt-[2px]" />

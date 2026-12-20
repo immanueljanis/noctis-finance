@@ -68,7 +68,7 @@ export function parseContractError(err: unknown): string {
     return "Signature request was rejected in Keplr.";
   }
   if (/fee-grant not found/i.test(raw)) {
-    return "No active gas fee grant for this anonymous account. Request a fee grant from the relayer first.";
+    return "Noctis does not pay gas for this private account: its gas allowance is used up or was never set.";
   }
   const sent = /Transaction with ID (\w+) was submitted but was not yet found on the chain/.exec(raw);
   if (sent) {

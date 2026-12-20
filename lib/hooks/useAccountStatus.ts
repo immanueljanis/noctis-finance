@@ -11,6 +11,9 @@ export interface AccountStatusView {
   meAddress: string | null;
   noctisAddress: string | null;
   account: AccountResponse | null;
+  /** True when a chain query behind `checking` failed, so the page offers a retry instead of loading forever. */
+  failed: boolean;
+  retry: () => void;
 }
 
 /** Reports `checking` until hydration ends, so the server render and the first client render agree. */
@@ -28,5 +31,10 @@ export function useAccountStatus(): AccountStatusView {
         accountOpen: account.data === undefined ? undefined : account.data !== null,
       })
     : "checking";
-  return { status, meAddress, noctisAddress, account: account.data ?? null };
+  const failed = status === "checking" && (registered.isError || account.isError);
+  const retry = () => {
+    if (registered.isError) void registered.refetch();
+    if (account.isError) void account.refetch();
+  };
+  return { status, meAddress, noctisAddress, account: account.data ?? null, failed, retry };
 }

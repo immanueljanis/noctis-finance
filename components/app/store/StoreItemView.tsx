@@ -29,7 +29,7 @@ const FALLBACK_FEE_BPS: Record<number, number> = { 1: 0, 3: 0, 6: 260, 12: 260 }
 
 export function StoreItemView({ slug }: { slug: string }) {
   const item = findItem(slug);
-  const { status, account: acc } = useAccountStatus();
+  const { status, account: acc, failed, retry } = useAccountStatus();
   const config = useProtocolConfig();
   const checkout = useCheckout();
   const [pickedTenor, setPickedTenor] = useState<number | null>(null);
@@ -125,7 +125,7 @@ export function StoreItemView({ slug }: { slug: string }) {
             )}
 
             {status !== "ready" ? (
-              <AccountGate status={status} unlockLabel="Unlock to pay later" />
+              <AccountGate status={status} unlockLabel="Unlock to pay later" onRetry={failed ? retry : undefined} />
             ) : (
               <div className="flex flex-wrap items-center gap-[12px]">
                 <ActionButton

@@ -9,7 +9,7 @@ import { PlanList } from "./PlanList";
 
 /** My Plans: the private account's plans and the cash loan form, or the one step that unlocks them. */
 export function PlansView() {
-  const { status, noctisAddress, account } = useAccountStatus();
+  const { status, noctisAddress, account, failed, retry } = useAccountStatus();
   return (
     <div className="flex flex-col gap-[16px]">
       <PageHead
@@ -30,7 +30,7 @@ export function PlansView() {
           <CashLoanPanel account={account} />
         </>
       ) : (
-        <AccountGate status={status === "ready" ? "checking" : status} />
+        <AccountGate status={status === "ready" ? "checking" : status} onRetry={failed ? retry : undefined} />
       )}
     </div>
   );
