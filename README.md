@@ -1,3 +1,5 @@
+<img src="public/brand/noctis-logo.png" alt="Noctis Finance" width="320">
+
 # Noctis Finance
 
 Private buy now, pay later on ME Network. One verified human (ME ID, KYC level 2) gets exactly one credit account. A zero-knowledge proof opens that account from a fresh address, so nobody can link the account to the ME ID. A defaulter stays blocked, because the proof's nullifier works only once.
