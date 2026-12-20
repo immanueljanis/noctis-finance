@@ -8,13 +8,32 @@ Entry for the Meta Earth HARBOR hackathon, Track 1 (on-chain finance). Everythin
 
 Web app: https://noctisfinance.vercel.app
 
+Proof page (live pool state, contract events, every run record): https://noctisfinance.vercel.app/proof
+
 Backend: https://backend-production-0f076d94.up.railway.app/health
+
+## Try it
+
+**No wallet, 2 minutes.** Open [/proof](https://noctisfinance.vercel.app/proof) for the live pool state, the contract events and all 42 run records, each linked to the ME explorer. Then open [/store](https://noctisfinance.vercel.app/store) and [/pool](https://noctisfinance.vercel.app/pool) to see the product and the lender pool.
+
+**Full flow with Keplr, about 10 minutes.**
+
+1. Install Keplr. Open the app and click **Connect wallet**. The app adds ME testnet.
+2. At [mec.me/en-US/faucet](https://www.mec.me/en-US/faucet), give the wallet address a **Testnet ME ID** (Advanced Verification) and test MEC. The faucet can take up to 2 hours.
+3. **Account**, then **Create private account**: Keplr asks twice to sign (no gas) and once to send the register tx.
+4. **Account**: get test tUSDT, then move it into the private balance.
+5. **Store**: pick an item, choose the months, pay later.
+6. **My Plans**: pay the installments. 1 month = 2 minutes. After 3 on-time payments the limit grows to 50 tUSDT and **Borrow cash** opens.
+7. **Account**: turn on **Automatic payments**, so the keeper pays each installment when it is due.
+8. **Lend**: deposit tUSDT and watch the share value.
+
+**Run it locally.** See [Run](#run).
 
 ## Why Indonesia first
 
 Noctis starts with one country and one buyer, then grows across Southeast Asia.
 
-**The buyer.** Raka, 24, is a freelance web developer in Bandung. Raka buys a FIDO2 security key in 6 installments and pays for next month's cloud server later. Raka has an ME ID, but does not want the debt on a public record that anyone can link to that ME ID.
+**The buyer.** Raka, 24, is a freelance web developer in Bandung. Raka buys a FIDO2 security key in 3 interest-free installments and pays for next month's cloud server later. Raka has an ME ID, but does not want the debt on a public record that anyone can link to that ME ID.
 
 **Why Indonesia.**
 
@@ -32,9 +51,10 @@ Noctis starts with one country and one buyer, then grows across Southeast Asia.
 1. **Register.** The ME ID wallet sends one tx. The contract reads the DID with the Stargate query `/metaearth.did.Query/Did`, checks that it is active with KYC level 2, and adds a Semaphore identity commitment to an on-chain Merkle tree (LeanIMT, Poseidon, depth 20).
 2. **Open the anonymous account.** The browser derives a fresh account key and a Semaphore identity from one wallet signature, then proves "I am a member of the tree" for that fresh address. The relayer submits the proof. The contract verifies the Groth16 proof (BN254, pure wasm), binds the nullifier to the address, and the same tx gives the address a fee grant for gas. The ME ID wallet never signs for the account.
 3. **Pay later.** At an allowlisted merchant the account buys with tenors of 1, 3, 6 or 12 months (0% fee for 1 and 3, 2.6% per month for 6 and 12). The lender pool pays the merchant in full, minus a 3% merchant fee. The limit grows from 25 to 50 to 100 tUSDT after every 3 on-time payments.
-4. **Default.** After the due date plus the grace period, anyone can mark the account. All its open plans default and the pool writes off the open principal. The person cannot open a second account, because the nullifier is used. Full repayment unblocks the account at tier 0.
-5. **Lend.** Anyone deposits tUSDT for pool shares. Fees raise the share value; write-offs lower it.
-6. **Private Transfer.** Fixed notes of 1, 10 and 100 tUSDT move funds between ME ID wallets and Noctis accounts with a proof, so no tx links the two. Every note enters and leaves through a wallet with an active ME ID.
+4. **Cash loan and automatic payments.** From tier 1, the account can borrow tUSDT into its balance, up to half of its limit, for 2.6% per month. The pool pays out at once. With automatic payments on, the keeper pays each due installment from the balance.
+5. **Default.** After the due date plus the grace period, anyone can mark the account. All its open plans default and the pool writes off the open principal. The person cannot open a second account, because the nullifier is used. Full repayment unblocks the account at tier 0.
+6. **Lend.** Anyone deposits tUSDT for pool shares. Fees raise the share value; write-offs lower it. Lenders keep 80% of every fee.
+7. **Private Transfer.** Fixed notes of 1, 10 and 100 tUSDT move funds between ME ID wallets and Noctis accounts with a proof, so no tx links the two. Every note enters and leaves through a wallet with an active ME ID.
 
 Demo timing: 1 month = 2 minutes, grace period = 2 minutes.
 
