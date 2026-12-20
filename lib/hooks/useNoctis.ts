@@ -182,7 +182,7 @@ export function useNoteTrees() {
 const subscribeNever = () => () => {};
 
 /** False in the server render and in the hydration render, true after: the two first renders always match. */
-function useHydrated(): boolean {
+export function useHydrated(): boolean {
   return useSyncExternalStore(subscribeNever, () => true, () => false);
 }
 
