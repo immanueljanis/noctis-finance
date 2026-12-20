@@ -1,29 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ActionButton } from "@/components/app/ui/ActionButton";
 import { Badge } from "@/components/app/ui/Badge";
 import { shortAddress } from "@/components/app/ui/TxLink";
 import { explorerAddressUrl } from "@/lib/explorer";
+import { useAccountStatus } from "@/lib/hooks/useAccountStatus";
 import { useNoctisWallet } from "@/lib/wallet";
 
 const MENU_ITEM =
   "arche-eyebrow arche-dim flex w-full cursor-pointer items-center justify-between gap-[10px] whitespace-nowrap px-[14px] py-[8px] text-left text-[13px]! text-black disabled:cursor-not-allowed disabled:opacity-45";
 
+const PILL =
+  "arche-mono app-focus inline-flex h-[36px] shrink-0 cursor-pointer items-center border border-arche-accent bg-arche-accent/8 px-[10px] text-[12px] font-medium whitespace-nowrap text-arche-accent transition-colors hover:bg-arche-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 phone:hidden";
+
+/** Header wallet control. Its label follows the shared account status, so it always names the next step. */
 export function ConnectWalletButton({ className = "" }: { className?: string }) {
-  const {
-    meAddress,
-    connecting,
-    keplrAvailable,
-    connectKeplr,
-    disconnect,
-    noctisAddress,
-    identityCommitment,
-    deriving,
-    deriveIdentity,
-    error,
-    clearError,
-  } = useNoctisWallet();
+  const { connecting, keplrAvailable, connectKeplr, disconnect, deriving, deriveIdentity, error, clearError } =
+    useNoctisWallet();
+  const { status, meAddress, noctisAddress } = useAccountStatus();
 
   const [open, setOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<"me" | "noctis" | null>(null);
@@ -68,37 +64,32 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
     void connectKeplr();
   };
 
+  const unlock = () => {
+    clearError();
+    void deriveIdentity();
+  };
+
+  const needsSetup = status === "new" || status === "unopened";
+
   return (
     <div ref={rootRef} className={`relative flex flex-col items-end ${className}`}>
       {meAddress ? (
         <div className="flex items-center gap-[8px]">
-          {noctisAddress ? (
-            <button
-              type="button"
-              onClick={() => setOpen((value) => !value)}
-              className="app-focus cursor-pointer phone:hidden"
-              title={`Derived Noctis account: ${noctisAddress}`}
-            >
-              <Badge tone="live">ZK READY</Badge>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={deriving}
-              onClick={() => {
-                clearError();
-                void deriveIdentity();
-              }}
-              className="arche-mono app-focus inline-flex h-[36px] shrink-0 cursor-pointer items-center border border-arche-accent bg-arche-accent/8 px-[10px] text-[12px] font-medium whitespace-nowrap text-arche-accent transition-colors hover:bg-arche-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 phone:hidden"
-            >
-              {deriving ? "Deriving…" : "Derive ID"}
+          {status === "locked" && (
+            <button type="button" disabled={deriving} onClick={unlock} className={PILL}>
+              {deriving ? "Check Keplr…" : "Unlock"}
             </button>
           )}
-
+          {needsSetup && (
+            <Link href="/account" className={PILL}>
+              Set up account
+            </Link>
+          )}
           <ActionButton
             tone="secondary"
             label={shortAddress(meAddress, 7, 4)}
-            hoverLabel={noctisAddress ? "ZK menu" : "Wallet menu"}
+            hoverLabel="Wallet menu"
+            aria-label={`ME ID wallet ${shortAddress(meAddress, 7, 4)}: open the wallet menu`}
             aria-expanded={open}
             aria-controls={menuId}
             className="h-[36px]! px-[14px]! pt-[7px]!"
@@ -107,8 +98,8 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
         </div>
       ) : (
         <ActionButton
-          label={connecting ? "Connecting…" : "Connect Keplr"}
-          hoverLabel={connecting ? "Check Keplr…" : keplrAvailable ? "ME Testnet" : "Get Keplr"}
+          label={connecting ? "Connecting…" : "Connect wallet"}
+          hoverLabel={connecting ? "Check Keplr…" : keplrAvailable ? "Opens Keplr" : "Get Keplr"}
           disabled={connecting}
           aria-expanded={!keplrAvailable ? open : undefined}
           aria-controls={!keplrAvailable ? menuId : undefined}
@@ -127,8 +118,8 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
             <div className="relative flex flex-col">
               <div className="px-[14px] pt-[4px] pb-[8px]">
                 <div className="flex items-center justify-between gap-[8px]">
-                  <span className="arche-mono text-[11px] uppercase tracking-[0.06em] text-app-faint">ME ID Wallet</span>
-                  <Badge tone="neutral">mechain_400-1</Badge>
+                  <span className="arche-mono text-[11px] uppercase tracking-[0.06em] text-app-muted">ME ID wallet</span>
+                  <Badge tone="neutral">ME testnet</Badge>
                 </div>
                 <p className="arche-mono mt-[4px] text-[12px] leading-[18px] text-black" title={meAddress}>
                   {shortAddress(meAddress, 11, 6)}
@@ -136,16 +127,11 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
               </div>
 
               <button type="button" className={MENU_ITEM} onClick={() => copyText(meAddress, "me")}>
-                <span>Copy ME ID</span>
+                <span>Copy address</span>
                 {copiedKey === "me" && <span className="text-[11px] text-arche-accent uppercase">copied</span>}
               </button>
 
-              <a
-                className={MENU_ITEM}
-                href={explorerAddressUrl(meAddress)}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a className={MENU_ITEM} href={explorerAddressUrl(meAddress)} target="_blank" rel="noreferrer">
                 <span>View on ME Explorer ↗</span>
               </a>
 
@@ -153,47 +139,45 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
 
               <div className="px-[14px] py-[4px]">
                 <div className="flex items-center justify-between gap-[8px]">
-                  <span className="arche-mono text-[11px] uppercase tracking-[0.06em] text-app-faint">Noctis Account</span>
-                  {noctisAddress ? <Badge tone="live">ZK READY</Badge> : <Badge tone="neutral">Not derived</Badge>}
+                  <span className="arche-mono text-[11px] uppercase tracking-[0.06em] text-app-muted">Private account</span>
+                  {status === "ready" ? (
+                    <Badge tone="live">Ready</Badge>
+                  ) : status === "locked" ? (
+                    <Badge tone="neutral">Locked</Badge>
+                  ) : needsSetup ? (
+                    <Badge tone="neutral">Not set up</Badge>
+                  ) : null}
                 </div>
-                {noctisAddress ? (
-                  <>
-                    <p className="arche-mono mt-[4px] text-[12px] leading-[18px] text-black" title={noctisAddress}>
-                      {shortAddress(noctisAddress, 11, 6)}
-                    </p>
-                    {identityCommitment && (
-                      <p
-                        className="arche-mono mt-[2px] text-[11px] leading-[16px] text-app-faint"
-                        title={identityCommitment}
-                      >
-                        Commitment {shortAddress(identityCommitment, 8, 6)}
-                      </p>
-                    )}
-                  </>
+                {status === "ready" && noctisAddress ? (
+                  <p className="arche-mono mt-[4px] text-[12px] leading-[18px] text-black" title={noctisAddress}>
+                    {shortAddress(noctisAddress, 11, 6)}
+                  </p>
                 ) : (
-                  <p className="arche-mono mt-[4px] text-[11px] leading-[16px] text-app-muted">
-                    Sign once in Keplr to derive your unlinked Noctis credit account.
+                  <p className="arche-mono mt-[4px] max-w-[240px] text-[11px] leading-[16px] whitespace-normal text-app-muted">
+                    {status === "locked"
+                      ? "Your keys stay only in this browser tab. One signature unlocks it."
+                      : needsSetup
+                        ? "Create it once from this wallet. Stores see only the private account."
+                        : "Checking…"}
                   </p>
                 )}
               </div>
 
-              {noctisAddress ? (
+              {status === "ready" && noctisAddress && (
                 <button type="button" className={MENU_ITEM} onClick={() => copyText(noctisAddress, "noctis")}>
-                  <span>Copy Noctis address</span>
+                  <span>Copy private account address</span>
                   {copiedKey === "noctis" && <span className="text-[11px] text-arche-accent uppercase">copied</span>}
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={deriving}
-                  className={`${MENU_ITEM} text-arche-accent!`}
-                  onClick={() => {
-                    clearError();
-                    void deriveIdentity();
-                  }}
-                >
-                  <span>{deriving ? "Confirm in Keplr…" : "Derive Noctis ID"}</span>
+              )}
+              {status === "locked" && (
+                <button type="button" disabled={deriving} className={`${MENU_ITEM} text-arche-accent!`} onClick={unlock}>
+                  <span>{deriving ? "Check Keplr…" : "Unlock"}</span>
                 </button>
+              )}
+              {needsSetup && (
+                <Link href="/account" className={`${MENU_ITEM} text-arche-accent!`} onClick={() => setOpen(false)}>
+                  <span>Set up account</span>
+                </Link>
               )}
 
               <div className="my-[6px] border-t border-dashed border-arche-line" />
@@ -212,14 +196,9 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
           ) : (
             <div className="relative flex flex-col">
               <p className="arche-mono px-[14px] pt-[4px] pb-[6px] text-[12px] leading-[18px] text-app-muted">
-                Keplr wallet extension was not detected in this browser.
+                Keplr is not installed in this browser. Noctis needs it for your ME ID wallet.
               </p>
-              <a
-                className={`${MENU_ITEM} text-arche-accent!`}
-                href="https://www.keplr.app/get"
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a className={`${MENU_ITEM} text-arche-accent!`} href="https://www.keplr.app/get" target="_blank" rel="noreferrer">
                 <span>Install Keplr ↗</span>
               </a>
               <button
@@ -230,7 +209,7 @@ export function ConnectWalletButton({ className = "" }: { className?: string }) 
                   void connectKeplr();
                 }}
               >
-                <span>Retry connection</span>
+                <span>Try again</span>
               </button>
             </div>
           )}
