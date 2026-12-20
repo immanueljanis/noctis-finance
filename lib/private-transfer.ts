@@ -13,6 +13,35 @@ export const TO_WALLET_LABEL = "To ME ID wallet";
 
 const LARGEST_FIRST = [...NOTE_DENOMS].sort((a, b) => (a > b ? -1 : 1));
 
+/** The most notes one transfer may split into: 10 transactions of 5 notes. */
+export const MAX_NOTES_PER_TRANSFER = 50n;
+
+/** How long a pending note of a direction blocks a new send of that direction, since its tx may still land. */
+export const PENDING_BLOCK_MS = 10 * 60_000;
+
+/** The number of notes `splitIntoNotes` would make, by division, so a huge typed amount never builds a huge array. */
+export function noteCount(amount: bigint): bigint {
+  let left = amount;
+  let count = 0n;
+  for (const denom of LARGEST_FIRST) {
+    count += left / denom;
+    left %= denom;
+  }
+  return count;
+}
+
+/**
+ * True when a note of this direction was saved for a tx that has not settled yet and is younger than
+ * `PENDING_BLOCK_MS`: sending again now could move the same amount twice.
+ */
+export function hasRecentPending(
+  notes: readonly Pick<StoredNote, "label" | "status" | "createdAt">[],
+  label: string,
+  now: number,
+): boolean {
+  return notes.some((n) => n.label === label && n.status === "pending" && now - n.createdAt <= PENDING_BLOCK_MS);
+}
+
 /** Splits a whole tUSDT amount into the fewest 100, 10 and 1 tUSDT notes, largest first; null for zero or a fraction. */
 export function splitIntoNotes(amount: bigint): bigint[] | null {
   if (amount <= 0n || amount % TUSDT !== 0n) return null;
@@ -52,11 +81,11 @@ export function noteWaitText(blocks: readonly SpendBlock[], denom: bigint | stri
     blocks.find((b): b is Extract<SpendBlock, { reason: R }> => b.reason === reason);
   if (find("not-in-tree")) return "Waiting for the transaction to confirm.";
   if (find("own-notes-only")) {
-    return `Waiting for another person to move ${size} privately, so this transfer cannot be traced to you.`;
+    return `Waiting for another person to move ${size} privately, so this transfer is harder to trace to you.`;
   }
   const small = find("small-set");
   if (small) {
-    return `Waiting until the privacy pool holds ${small.min} transfers of ${size} (${small.size} now), so this transfer cannot be traced to you.`;
+    return `Waiting until the privacy pool holds ${small.min} transfers of ${size} (${small.size} now), so this transfer is harder to trace to you.`;
   }
   const delay = find("delay");
   if (delay) {

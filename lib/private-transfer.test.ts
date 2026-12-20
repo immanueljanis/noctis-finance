@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { TUSDT } from "./noctis.ts";
 import {
   MAX_NOTES_PER_TX,
+  PENDING_BLOCK_MS,
   TO_PRIVATE_LABEL,
+  TO_WALLET_LABEL,
   batchLeftovers,
+  hasRecentPending,
   inBatches,
+  noteCount,
   noteWaitText,
   splitIntoNotes,
   summarizeNotes,
@@ -58,14 +63,14 @@ test("a pool with only the person's own notes waits for another person, before t
       ],
       10n * T,
     ),
-    "Waiting for another person to move 10 tUSDT privately, so this transfer cannot be traced to you.",
+    "Waiting for another person to move 10 tUSDT privately, so this transfer is harder to trace to you.",
   );
 });
 
 test("a small pool names how many transfers of that size it still needs", () => {
   assert.equal(
     noteWaitText([{ reason: "small-set", size: 2, min: 3 }], 100n * T),
-    "Waiting until the privacy pool holds 3 transfers of 100 tUSDT (2 now), so this transfer cannot be traced to you.",
+    "Waiting until the privacy pool holds 3 transfers of 100 tUSDT (2 now), so this transfer is harder to trace to you.",
   );
 });
 
@@ -99,4 +104,19 @@ test("a failed transaction whose notes landed counts as done", () => {
     { label: "other", createdAt: 1_300, status: "pending" as const, depositTx: "X" },
   ];
   assert.deepEqual(batchLeftovers(notes, TO_PRIVATE_LABEL, 1_000), { state: "landed", txHash: "NEW" });
+});
+
+test("noteCount counts notes without building them, so a huge amount stays cheap", () => {
+  assert.equal(noteCount(137n * TUSDT), 11n);
+  assert.equal(noteCount(5_000n * TUSDT), 50n);
+  assert.equal(noteCount(99_999_999_999n * TUSDT), 1_000_000_017n);
+});
+
+test("a recent pending note of the same direction blocks a new send; an old or other one does not", () => {
+  const now = 1_000_000_000;
+  const note = (label: string, status: "pending" | "confirmed", age: number) => ({ label, status, createdAt: now - age });
+  assert.equal(hasRecentPending([note(TO_PRIVATE_LABEL, "pending", 60_000)], TO_PRIVATE_LABEL, now), true);
+  assert.equal(hasRecentPending([note(TO_PRIVATE_LABEL, "confirmed", 60_000)], TO_PRIVATE_LABEL, now), false);
+  assert.equal(hasRecentPending([note(TO_WALLET_LABEL, "pending", 60_000)], TO_PRIVATE_LABEL, now), false);
+  assert.equal(hasRecentPending([note(TO_PRIVATE_LABEL, "pending", PENDING_BLOCK_MS + 1)], TO_PRIVATE_LABEL, now), false);
 });

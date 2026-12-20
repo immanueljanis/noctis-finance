@@ -136,7 +136,8 @@ export function AdvancedNotes() {
             <span>
               Each private transfer moves as notes of 1, 10 and 100 tUSDT. A note is like cash: its secret lives only in
               this browser. If you clear the browser or change devices without a backup, the tUSDT in unspent notes is
-              lost. Export a backup after every transfer.
+              lost. Export a backup after every transfer, and keep it private: it links your ME ID wallet and your
+              private account.
             </span>
           </p>
 

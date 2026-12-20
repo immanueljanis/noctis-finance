@@ -47,7 +47,7 @@ export function AddMoneyPanel({ noctisAddress }: { noctisAddress: string }) {
       <div className="flex flex-1 flex-col gap-[16px]">
         <div className="flex flex-col gap-[10px]">
           <p className="arche-mono text-[12px] leading-[18px] text-black">
-            From your ME ID wallet, use a private transfer. Then no transaction links your two accounts.
+            From your ME ID wallet, use a private transfer. Then no single transaction links your two accounts.
           </p>
           <a href="#private-transfer" className="inline-flex self-start">
             <ActionButton tabIndex={-1} label="Private transfer" hoverLabel="Go to the form" tone="primary" size="small" />

@@ -298,7 +298,7 @@ function subscribeNotesStore(onStoreChange: () => void): () => void {
  * Settles pending vault notes: a note whose commitment is now a leaf of its tree is confirmed, and the notes of a tx
  * that is in a block but failed are dropped. A note whose tx is not found yet stays pending, because it may still land.
  */
-async function confirmPendingNotes(): Promise<void> {
+export async function confirmPendingNotes(): Promise<void> {
   const pending = loadNotes().filter((n) => n.status === "pending");
   for (const denom of new Set(pending.map((n) => n.denom))) {
     confirmNotes(denom, (await readNoteTree(denom)).leaves);
@@ -311,7 +311,8 @@ async function confirmPendingNotes(): Promise<void> {
 
 /**
  * Reactive subscription to the browser's local shielded note vault (`noctis_notes_v1`), pending notes included.
- * When the vault holds pending notes it checks the chain once, so a note whose tx landed after a lost answer gets confirmed.
+ * While the vault holds pending notes it checks the chain now and every 15 seconds, so a note whose tx landed after a
+ * lost answer gets confirmed and a retry is not blocked by a note that already settled.
  */
 export function useStoredNotes(): StoredNote[] {
   const notes = useSyncExternalStore(subscribeNotesStore, getNotesSnapshot, getNotesServerSnapshot);
@@ -320,7 +321,11 @@ export function useStoredNotes(): StoredNote[] {
     .map((n) => n.commitment)
     .join(",");
   useEffect(() => {
-    if (pendingKey) void confirmPendingNotes().catch(() => undefined);
+    if (!pendingKey) return;
+    const settle = () => void confirmPendingNotes().catch(() => undefined);
+    settle();
+    const timer = window.setInterval(settle, 15_000);
+    return () => window.clearInterval(timer);
   }, [pendingKey]);
   return notes;
 }

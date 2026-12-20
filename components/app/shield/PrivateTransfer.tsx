@@ -16,6 +16,7 @@ import { Square } from "@/components/arche/primitives/Square";
 import { DEPLOYMENT } from "@/lib/deployment";
 import type { AccountStatusView } from "@/lib/hooks/useAccountStatus";
 import {
+  confirmPendingNotes,
   useBalanceToShield,
   useMecBalance,
   useProtocolConfig,
@@ -30,11 +31,14 @@ import {
 import { TUSDT, formatTusdt, parseTusdt, type AccountResponse } from "@/lib/noctis";
 import { loadNotes, type StoredNote } from "@/lib/notes-store";
 import {
+  MAX_NOTES_PER_TRANSFER,
   MAX_NOTES_PER_TX,
   TO_PRIVATE_LABEL,
   TO_WALLET_LABEL,
   batchLeftovers,
+  hasRecentPending,
   inBatches,
+  noteCount,
   noteWaitText,
   splitIntoNotes,
   summarizeNotes,
@@ -59,7 +63,7 @@ interface TransferRun {
 }
 
 const IDLE: TxStepState = { status: "idle" };
-const STILL_OPEN = "The last try may still land. Wait a minute, then try again.";
+const STILL_OPEN = "Your last transfer in this direction has not settled yet. Wait a minute, then try again.";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -90,7 +94,7 @@ function TransferPanel({ meAddress, account }: { meAddress: string; account: Acc
     <Panel
       eyebrow="Private transfer"
       title="Move tUSDT privately"
-      description="Moves tUSDT between your ME ID wallet and your private account in fixed amounts of 1, 10 and 100 tUSDT, so no transaction links the two."
+      description="Moves tUSDT between your ME ID wallet and your private account in fixed amounts of 1, 10 and 100 tUSDT, so no single transaction links the two."
     >
       <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-2">
         <TransferForm meAddress={meAddress} account={account} />
@@ -128,7 +132,9 @@ function TransferForm({ meAddress, account }: { meAddress: string; account: Acco
   const blockedOut = !toPrivate && account.account.blocked;
 
   const parsed = parseTusdt(amountText);
-  const notes = parsed === null ? null : splitIntoNotes(parsed);
+  const count = parsed === null ? null : noteCount(parsed);
+  const tooMany = count !== null && count > MAX_NOTES_PER_TRANSFER;
+  const notes = parsed === null || tooMany ? null : splitIntoNotes(parsed);
   const batches = notes ? inBatches(notes, MAX_NOTES_PER_TX) : [];
   const resumable =
     run && run.direction === direction && run.amount === parsed && run.states.some((s) => s.status === "failed")
@@ -141,7 +147,9 @@ function TransferForm({ meAddress, account }: { meAddress: string; account: Acco
   const problem =
     amountText.trim() === ""
       ? null
-      : notes === null
+      : tooMany
+        ? `That amount needs ${count} notes. Send at most ${MAX_NOTES_PER_TRANSFER} notes at a time.`
+        : notes === null
         ? "Enter a whole number of tUSDT, like 25."
         : stillToSend > available && !availableLoading
           ? `That is more than your ${source} holds (${formatTusdt(available)} tUSDT).`
@@ -172,6 +180,13 @@ function TransferForm({ meAddress, account }: { meAddress: string; account: Acco
 
     setRunning(true);
     try {
+      await confirmPendingNotes().catch(() => undefined);
+      if (hasRecentPending(loadNotes(), label, Date.now())) {
+        const open = states.findIndex((s) => s.status !== "done");
+        states[open === -1 ? 0 : open] = { status: "failed", message: STILL_OPEN };
+        publish();
+        return;
+      }
       for (let i = 0; i < current.batches.length; i++) {
         if (states[i].status === "done") continue;
         const since = startedAt[i];
@@ -354,7 +369,8 @@ function Arriving({ meAddress }: { meAddress: string }) {
         : null;
     return { note, blocks };
   });
-  const busy = toBalance.isPending || withdraw.isPending;
+  const spending = spend !== null && spend.state.status !== "done" && spend.state.status !== "failed";
+  const busy = spending || toBalance.isPending || withdraw.isPending;
 
   async function finish(label: string, ready: StoredNote[]) {
     const total = ready.length;
@@ -386,7 +402,7 @@ function Arriving({ meAddress }: { meAddress: string }) {
     <div className="flex flex-col gap-[16px]">
       <p className="arche-mono text-[12px] leading-[18px] text-app-muted">
         Each amount waits a short privacy delay, and until the privacy pool holds at least {minNoteSet} transfers of its
-        size, one of them from another person. Then no one can link your two accounts.
+        size, one of them from another person. This makes your two accounts hard to link. Send round amounts and wait longer for more privacy.
       </p>
       {GROUPS.map((group) => {
         const groupRows = rows.filter((r) => r.note.label === group.label);
