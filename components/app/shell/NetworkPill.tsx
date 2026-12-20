@@ -43,7 +43,7 @@ export function NetworkPill() {
 
   return (
     <Link
-      href="/dashboard"
+      href="/proof"
       className="app-focus relative flex h-[36px] shrink-0 items-center border border-dashed border-arche-line px-[10px] transition-colors hover:border-arche-accent"
       title={titleParts.join(" · ")}
     >

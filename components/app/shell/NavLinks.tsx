@@ -10,13 +10,10 @@ export const NAV_ITEMS: ReadonlyArray<{
   icon: GlyphName;
   also: readonly string[];
 }> = [
-  { label: "Overview", href: "/dashboard", icon: "dashboard", also: [] },
   { label: "Account", href: "/account", icon: "shield", also: [] },
   { label: "Store", href: "/store", icon: "store", also: [] },
-  { label: "Pay Later", href: "/checkout", icon: "card", also: ["/plan"] },
-  { label: "Pool", href: "/pool", icon: "pool", also: [] },
-  { label: "Shield", href: "/shield", icon: "eyeOff", also: [] },
-  { label: "Records", href: "/records", icon: "activity", also: [] },
+  { label: "My Plans", href: "/plans", icon: "card", also: ["/plan", "/checkout"] },
+  { label: "Lend", href: "/pool", icon: "pool", also: [] },
 ];
 
 const LINK =
