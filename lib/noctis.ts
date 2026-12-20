@@ -30,12 +30,18 @@ export function deriveKeys(signatureBase64: string): DerivedKeys {
 }
 
 /**
- * Asks the wallet for the `IDENTITY_TEXT` signature twice and returns it only when both match.
+ * Asks the wallet for the `IDENTITY_TEXT` signature and returns it only when it is known to repeat.
  * A wallet whose signature changes would derive a different account each time and lock the person out,
- * because the DID and the account nullifier are single-use.
+ * because the DID and the account nullifier are single-use. When `rebuildsAccount` says the first signature derives
+ * an account that is already on chain, that signature is the one that opened it, so one request is enough.
+ * Otherwise, and when the check fails, the wallet is asked a second time and both signatures must match.
  */
-export async function stableSignature(sign: () => Promise<string>): Promise<string> {
+export async function stableSignature(
+  sign: () => Promise<string>,
+  rebuildsAccount: (signature: string) => Promise<boolean> = async () => false,
+): Promise<string> {
   const first = await sign();
+  if (await rebuildsAccount(first).catch(() => false)) return first;
   const second = await sign();
   if (first !== second) throw new Error("This wallet cannot recover a Noctis account. Use Keplr.");
   return first;

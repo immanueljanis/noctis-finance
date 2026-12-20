@@ -14,11 +14,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createNoctisSigner, parseContractError } from "./chain";
+import { createNoctisSigner, parseContractError, queryAccount } from "./chain";
 import { DEPLOYMENT, ME_CHAIN_INFO, type KeplrChainInfo } from "./deployment";
 import { IDENTITY_TEXT, deriveKeys, stableSignature } from "./noctis";
 
 const KEPLR_SESSION_KEY = "noctis_keplr_connected_v1";
+
+/** True when this identity signature derives a Noctis account that is already open on chain. */
+async function rebuildsOpenAccount(signature: string): Promise<boolean> {
+  const wallet = await DirectSecp256k1Wallet.fromKey(deriveKeys(signature).accountKey, "me");
+  const [{ address }] = await wallet.getAccounts();
+  return (await queryAccount(address)) !== null;
+}
 
 export interface KeplrKey {
   name: string;
@@ -192,7 +199,7 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
       const signature = await stableSignature(async () => {
         const sig = await keplr.signArbitrary(DEPLOYMENT.chainId, signerAddr, IDENTITY_TEXT);
         return sig.signature;
-      });
+      }, rebuildsOpenAccount);
       const keys = deriveKeys(signature);
       const wallet = await DirectSecp256k1Wallet.fromKey(keys.accountKey, "me");
       const [{ address: derivedAddr }] = await wallet.getAccounts();

@@ -33,6 +33,44 @@ test("the identity signature is asked twice and must repeat", async () => {
   });
 });
 
+test("a signature that rebuilds an account already on chain is asked only once", async () => {
+  let calls = 0;
+  const steady = async () => {
+    calls++;
+    return "c2lnbmF0dXJl";
+  };
+  const checked: string[] = [];
+  const rebuildsAccount = async (sig: string) => {
+    checked.push(sig);
+    return true;
+  };
+  assert.equal(await stableSignature(steady, rebuildsAccount), "c2lnbmF0dXJl");
+  assert.equal(calls, 1);
+  assert.deepEqual(checked, ["c2lnbmF0dXJl"]);
+});
+
+test("a signature with no account on chain yet is asked twice and must repeat", async () => {
+  let n = 0;
+  const changing = async () => `sig-${n++}`;
+  await assert.rejects(stableSignature(changing, async () => false), {
+    message: "This wallet cannot recover a Noctis account. Use Keplr.",
+  });
+  assert.equal(n, 2);
+});
+
+test("a failed account check falls back to asking twice", async () => {
+  let calls = 0;
+  const steady = async () => {
+    calls++;
+    return "c2lnbmF0dXJl";
+  };
+  const offline = async (): Promise<boolean> => {
+    throw new Error("RPC down");
+  };
+  assert.equal(await stableSignature(steady, offline), "c2lnbmF0dXJl");
+  assert.equal(calls, 2);
+});
+
 test("an amount that is not a whole number of base units shows a dash", () => {
   assert.equal(formatMec("not-a-number"), "—");
   assert.equal(formatMec("1.5"), "—");
