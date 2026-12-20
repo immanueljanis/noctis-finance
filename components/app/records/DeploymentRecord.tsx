@@ -21,7 +21,7 @@ const ACCOUNTS = [
  * A table in a positioned, clipped box. The explorer links carry an absolute `sr-only`
  * span; without this box it escapes the table scroll strip and widens a phone page.
  */
-function ClippedTable({ className = "", ...rest }: ComponentProps<typeof Table>) {
+export function ClippedTable({ className = "", ...rest }: ComponentProps<typeof Table>) {
   return (
     <div className={`relative overflow-hidden ${className}`}>
       <Table {...rest} />
@@ -33,7 +33,7 @@ export function DeploymentRecord() {
   return (
     <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-12">
       <Panel
-        eyebrow="Deployment"
+        eyebrow="Contracts and deploy"
         title="Contracts"
         className="lg:col-span-7"
         aside={<Badge tone="neutral">{record.chainId}</Badge>}
@@ -90,7 +90,7 @@ export function DeploymentRecord() {
       </Panel>
 
       <Panel
-        eyebrow="Run record"
+        eyebrow="Contracts and deploy"
         title="Deploy transactions"
         className="lg:col-span-5"
         aside={<Badge tone="neutral">{record.deployedAt.slice(0, 10)}</Badge>}
