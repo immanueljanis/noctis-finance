@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allowedTenors } from "./plan-preview.ts";
-import { STORE_ITEMS, findItem } from "./store-catalog.ts";
+import { existsSync } from "node:fs";
+import { STORE_ITEMS, findItem, storeImage } from "./store-catalog.ts";
 
 const T = 1_000_000n;
 const TIER0_LIMIT = 25n * T;
@@ -44,4 +45,11 @@ test("the catalog shows short-only and 12-month items", () => {
 test("findItem returns the item for a slug and undefined for an unknown slug", () => {
   assert.equal(findItem(STORE_ITEMS[0].slug), STORE_ITEMS[0]);
   assert.equal(findItem("no-such-item"), undefined);
+});
+
+test("every store item has a product picture on disk and alt text", () => {
+  for (const item of STORE_ITEMS) {
+    assert.ok(item.imageAlt.length > 10, item.slug);
+    assert.ok(existsSync(new URL(`../public${storeImage(item.slug)}`, import.meta.url)), item.slug);
+  }
 });

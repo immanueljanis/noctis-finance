@@ -14,6 +14,7 @@ import {
   type TxStepState,
 } from "@/components/app/ui";
 import { AccountGate } from "@/components/app/plans/AccountGate";
+import { HalftoneImage } from "@/components/arche/primitives/HalftoneImage";
 import { TenorPicker } from "@/components/app/plans/TenorPicker";
 import { queryOrder } from "@/lib/chain";
 import { DEPLOYMENT } from "@/lib/deployment";
@@ -22,7 +23,7 @@ import { useCheckout, useProtocolConfig } from "@/lib/hooks/useNoctis";
 import { formatTusdt } from "@/lib/noctis";
 import { allowedTenors, previewPlan } from "@/lib/plan-preview";
 import { demoTimeNote, minutesText, monthsText, storeOrderId } from "@/lib/plans";
-import { STORE_NAME, findItem } from "@/lib/store-catalog";
+import { STORE_NAME, findItem, storeImage } from "@/lib/store-catalog";
 
 /** Deployed `paylater_fee_bps_per_month` (spec §5.1), used until the config query answers. */
 const FALLBACK_FEE_BPS: Record<number, number> = { 1: 0, 3: 0, 6: 260, 12: 260 };
@@ -86,7 +87,15 @@ export function StoreItemView({ slug }: { slug: string }) {
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <PageHead eyebrow="STORE · ITEM" title={item.name}>
+      <PageHead
+        eyebrow="STORE · ITEM"
+        title={item.name}
+        aside={
+          <div className="w-[360px] max-w-full overflow-hidden border border-dashed border-arche-line bg-white">
+            <HalftoneImage src={storeImage(item.slug)} alt={item.imageAlt} width={960} height={640} priority />
+          </div>
+        }
+      >
         {item.description}
       </PageHead>
       <div className="-mt-[16px] flex flex-wrap items-center gap-[12px]">
