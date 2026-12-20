@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { AddressName, Badge, Glyph } from "@/components/app/ui";
+import { AddressName, Glyph } from "@/components/app/ui";
 import { Square } from "@/components/arche/primitives/Square";
 import { DEPLOYMENT } from "@/lib/deployment";
 import { formatTusdt } from "@/lib/noctis";
 import { allowedTenors } from "@/lib/plan-preview";
+import { tenorChoiceText } from "@/lib/plans";
 import { STORE_ITEMS, STORE_NAME } from "@/lib/store-catalog";
 
 const MIN_INSTALLMENT = BigInt(DEPLOYMENT.params.minInstallment);
@@ -19,7 +20,7 @@ export function StoreGrid() {
           <AddressName address={DEPLOYMENT.merchant} head={7} tail={4} />
         </span>
         <span className="arche-mono relative text-[12px] text-app-muted">
-          Pay later from an anonymous account · merchant gets 97% now
+          Pay later from your private account · the store gets 97% now
         </span>
       </div>
 
@@ -50,12 +51,8 @@ export function StoreGrid() {
                     {formatTusdt(item.price)}
                     <span className="ml-[6px] text-[11px] font-normal tracking-normal opacity-60">tUSDT</span>
                   </span>
-                  <span className="flex flex-wrap gap-[4px]">
-                    {tenors.map((t) => (
-                      <Badge key={t} tone="neutral" className="group-hover:border-white/50 group-hover:text-white">
-                        {t}M
-                      </Badge>
-                    ))}
+                  <span className="arche-mono text-[12px] text-app-muted group-hover:text-white/80">
+                    {tenorChoiceText(tenors)}
                   </span>
                 </div>
               </Link>
