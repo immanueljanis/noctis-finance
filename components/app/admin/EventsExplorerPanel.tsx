@@ -13,7 +13,7 @@ import {
   type BadgeTone,
 } from "@/components/app/ui";
 import { useRelayerEvents } from "@/lib/hooks/useNoctis";
-import { formatTusdt } from "@/lib/noctis";
+import { eventActionLabel, formatEventAmount } from "@/lib/proof-format";
 import { getRelayerEvents, type RelayerEvent } from "@/lib/relayer";
 import { formatUtcTime, isMeAddress } from "./format";
 
@@ -26,6 +26,7 @@ const ACTION_OPTIONS = [
   "checkout",
   "borrow",
   "pay_installment",
+  "set_autodebit",
   "autodebit",
   "mark_default",
   "pool_deposit",
@@ -41,19 +42,6 @@ const ACTION_OPTIONS = [
 ] as const;
 
 type ActionFilter = (typeof ACTION_OPTIONS)[number];
-
-const TUSDT_ATTR_KEYS = new Set([
-  "amount",
-  "price",
-  "principal",
-  "fee",
-  "merchant_fee",
-  "net",
-  "payout",
-  "denom",
-  "written_off",
-  "recovered",
-]);
 
 function actionBadgeTone(action: string): BadgeTone {
   switch (action) {
@@ -85,8 +73,9 @@ function renderAttrValue(key: string, value: string) {
   if (isMeAddress(value)) {
     return <AddressLink address={value} />;
   }
-  if (TUSDT_ATTR_KEYS.has(key) && /^\d+$/.test(value)) {
-    return <span title={`${value} utusdt`}>${formatTusdt(value)}</span>;
+  const amount = formatEventAmount(key, value);
+  if (amount) {
+    return <span title={`${value} base units`}>{amount}</span>;
   }
   if (value.length > 20) {
     return (
@@ -191,7 +180,6 @@ export function EventsExplorerPanel() {
         )
       }
     >
-      {/* Compact Filter Toolbar */}
       <div className="mb-[14px] flex flex-wrap items-center gap-[8px]">
         <div className="relative flex min-w-[220px] flex-1 items-center phone:w-full">
           <input
@@ -213,7 +201,7 @@ export function EventsExplorerPanel() {
         >
           {ACTION_OPTIONS.map((act) => (
             <option key={act} value={act}>
-              {act === "all" ? "all actions" : act}
+              {act === "all" ? "All actions" : eventActionLabel(act)}
             </option>
           ))}
         </select>
@@ -250,7 +238,6 @@ export function EventsExplorerPanel() {
         </div>
       )}
 
-      {/* Sleek Scannable Event Rows */}
       {eventsQuery.isLoading ? (
         <Loading label="Loading events…" className="min-h-[100px]" />
       ) : isOffline ? (
@@ -301,9 +288,9 @@ export function EventsExplorerPanel() {
                       <span className="text-[10px] text-app-faint">{timeShort}</span>
                     </span>
 
-                    <Badge tone={actionBadgeTone(ev.action)}>
-                      {ev.action || "wasm"}
-                    </Badge>
+                    <span title={ev.action || "wasm"} className="inline-flex">
+                      <Badge tone={actionBadgeTone(ev.action)}>{eventActionLabel(ev.action)}</Badge>
+                    </span>
 
                     {attrEntries.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[3px] text-[11px]">
