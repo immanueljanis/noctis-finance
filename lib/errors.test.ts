@@ -10,12 +10,12 @@ const simulateFailure = (contractError: string) =>
 
 test("contract errors from a failed simulate map to plain text", () => {
   const cases: Array<[string, string]> = [
-    ["NotAFieldElement", "The proof holds a value that is too large. Generate the proof again."],
+    ["NotAFieldElement", "The privacy proof is not valid. Try again."],
     ["WrongToken", "The contract accepts only tUSDT."],
-    ["TreeFull", "The tree is full. It cannot take more members or notes."],
+    ["TreeFull", "The privacy pool is full. It cannot take more people or transfers."],
     [
       "AnonymitySetTooSmall: root covers 1 leaves, minimum is 2",
-      "The anonymity set is too small: the tree has 1, the minimum is 2. Wait for more deposits, then try again.",
+      "Not enough people in the privacy pool yet: 1 of 2. Try again later.",
     ],
     ["AmountTooSmall: minimum is 3000000", "Amount is too small. Minimum principal for this tenor is 3.00 tUSDT."],
     ["TooManyPlans", "Maximum of 10 active unpaid plans reached. Pay off a plan first."],
@@ -27,7 +27,7 @@ test("contract errors from a failed simulate map to plain text", () => {
 
 test("a relayer rejection carries the bare contract error and maps the same way", () => {
   const err = new RelayerError("CHAIN_REJECTED", "TreeFull", 422);
-  assert.equal(parseContractError(err), "The tree is full. It cannot take more members or notes.");
+  assert.equal(parseContractError(err), "The privacy pool is full. It cannot take more people or transfers.");
 });
 
 test("a retry that hits NullifierUsed is already done when the chain shows the nullifier used", async () => {

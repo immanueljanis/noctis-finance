@@ -103,22 +103,22 @@ function mapContractCode(text: string): string | null {
     return "An active ME ID (DID) is required for this wallet.";
   }
   if (/AlreadyRegistered/.test(text)) {
-    return "This ME ID is already registered in the Noctis member tree.";
+    return "This ME ID wallet already has a private account. Unlock it instead.";
   }
   if (/CommitmentUsed/.test(text)) {
-    return "This commitment is already registered on chain.";
+    return "These private keys are already registered.";
   }
   if ((m = /AnonymitySetTooSmall: root covers (\d+) leaves, minimum is (\d+)/.exec(text))) {
-    return `The anonymity set is too small: the tree has ${m[1]}, the minimum is ${m[2]}. Wait for more deposits, then try again.`;
+    return `Not enough people in the privacy pool yet: ${m[1]} of ${m[2]}. Try again later.`;
   }
   if (/NotAFieldElement/.test(text)) {
-    return "The proof holds a value that is too large. Generate the proof again.";
+    return "The privacy proof is not valid. Try again.";
   }
   if (/WrongToken/.test(text)) {
     return "The contract accepts only tUSDT.";
   }
   if (/TreeFull/.test(text)) {
-    return "The tree is full. It cannot take more members or notes.";
+    return "The privacy pool is full. It cannot take more people or transfers.";
   }
   if ((m = /LimitExceeded: free limit is (\d+)/.exec(text))) {
     return `Credit limit exceeded. Available limit: ${formatTusdt(m[1])} tUSDT.`;
@@ -130,25 +130,25 @@ function mapContractCode(text: string): string | null {
     return `Lender pool free cash is too low (${formatTusdt(m[1])} tUSDT available).`;
   }
   if ((m = /BalanceTooLow: need (\d+), have (\d+)/.exec(text))) {
-    return `Insufficient Noctis balance: need ${formatTusdt(m[1])} tUSDT, have ${formatTusdt(m[2])} tUSDT.`;
+    return `Your private account balance is too low: need ${formatTusdt(m[1])} tUSDT, have ${formatTusdt(m[2])} tUSDT.`;
   }
   if ((m = /AmountTooSmall: minimum is (\d+)/.exec(text))) {
     return `Amount is too small. Minimum principal for this tenor is ${formatTusdt(m[1])} tUSDT.`;
   }
   if (/AccountExists/.test(text)) {
-    return "An anonymous Noctis account already exists at this address.";
+    return "Your private account is already open.";
   }
   if (/AccountHasDid/.test(text)) {
-    return "A Noctis account must be a fresh anonymous address without an ME ID.";
+    return "A private account must be a new address with no ME ID.";
   }
   if (/NoAccount/.test(text)) {
-    return "No Noctis account found at this address. Open your anonymous account first.";
+    return "No private account found. Set up your private account first.";
   }
   if (/AccountBlocked/.test(text)) {
-    return "Account is blocked due to an overdue or defaulted plan. Repay defaulted installments to unblock.";
+    return "A missed payment blocks your account. Pay it on My Plans to unblock it.";
   }
   if (/TierTooLow/.test(text)) {
-    return "Cash loans unlock at Tier 1. Complete on-time PayLater payments to upgrade your tier.";
+    return "Cash loans unlock after you make Pay Later payments on time.";
   }
   if (/MerchantNotAllowed/.test(text)) {
     return "Selected merchant is not on the Noctis allowlist.";
@@ -160,16 +160,16 @@ function mapContractCode(text: string): string | null {
     return "This order ID has already been checked out with this merchant.";
   }
   if (/NullifierUsed/.test(text)) {
-    return "This zero-knowledge proof or note has already been spent.";
+    return "This was already used. Refresh the page.";
   }
   if (/InvalidProof/.test(text)) {
-    return "Zero-knowledge proof verification failed.";
+    return "The privacy proof did not verify. Try again.";
   }
   if (/UnknownRoot/.test(text)) {
-    return "Merkle root is outdated. Refresh and regenerate the proof.";
+    return "The privacy pool changed while your browser built the proof. Try again.";
   }
   if (/WrongScope|WrongMessage|WrongDepth/.test(text)) {
-    return "Proof parameters do not match the contract expectation.";
+    return "The privacy proof does not match this action. Try again.";
   }
   if (/TooManyPlans/.test(text)) {
     return "Maximum of 10 active unpaid plans reached. Pay off a plan first.";

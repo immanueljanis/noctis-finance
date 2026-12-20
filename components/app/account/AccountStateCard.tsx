@@ -107,7 +107,11 @@ function UnlockCard() {
 type StepKey = "keys" | "register" | "open";
 
 const STEPS: readonly { key: StepKey; label: string; detail: string }[] = [
-  { key: "keys", label: "Sign a message in Keplr", detail: "Creates your private keys. It costs no gas and sends nothing." },
+  {
+    key: "keys",
+    label: "Sign a message in Keplr",
+    detail: "Creates your private keys. Keplr asks twice to check that your wallet signs the same way. No gas, nothing sent.",
+  },
   {
     key: "register",
     label: "Approve one transaction in Keplr",
@@ -216,7 +220,7 @@ function SetupFlow({ status, onStart }: { status: AccountStatus; onStart: () => 
       description={
         unopened
           ? "One step is left. Your browser builds a privacy proof, and Noctis pays the gas."
-          : "You do this once. Keplr asks you twice, then your browser does the rest. It takes about one minute."
+          : "You do this once. Keplr asks you three times, then your browser does the rest. It takes about one minute."
       }
     >
       <div className="flex flex-col gap-[14px]">

@@ -334,7 +334,7 @@ type RefreshKeys = readonly (readonly unknown[])[];
 const EVENTS = ["noctis", "relayerEvents"] as const;
 const NEED_ME = "Connect your ME ID wallet in Keplr first.";
 const NEED_ADMIN = "Connect your admin ME ID wallet in Keplr first.";
-const NEED_NOCTIS = "Derive your anonymous Noctis identity first.";
+const NEED_NOCTIS = "Unlock your private account first.";
 
 /** One wallet mutation: errors come out as plain text, and the `refresh` query keys are invalidated after success. */
 function useTxMutation<TData, TVars>(
@@ -411,7 +411,7 @@ export function useRegisterMeId() {
       if (!meAddress) throw new Error(NEED_ME);
       const commitment = vars?.commitment ?? identityCommitment;
       if (!commitment) {
-        throw new Error("Derive your Noctis identity first to compute your commitment.");
+        throw new Error("Unlock your private account first.");
       }
       return asMe(DEPLOYMENT.contracts.noctis, { register: { commitment } }, { memo: "noctis register" });
     },

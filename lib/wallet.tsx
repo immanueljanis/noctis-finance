@@ -182,7 +182,7 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined" || !window.keplr) {
       setKeplrAvailable(false);
       setError(
-        "Keplr wallet extension was not detected. Install Keplr to derive your Noctis identity.",
+        "Keplr wallet extension was not detected. Install Keplr to unlock your private account.",
       );
       return null;
     }
@@ -252,7 +252,7 @@ export function NoctisWalletProvider({ children }: { children: ReactNode }) {
 
   const getNoctisClient = useCallback(async (): Promise<SigningCosmWasmClient> => {
     if (!accountKey || !noctisAddress) {
-      throw new Error("Derive your anonymous Noctis identity first.");
+      throw new Error("Unlock your private account first.");
     }
     if (noctisClientCache.current && noctisClientCache.current.address === noctisAddress) {
       return noctisClientCache.current.client;
