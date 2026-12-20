@@ -22,12 +22,12 @@ Every pay-later debt is a credit record. On a public chain, anyone could read it
 
 | Step | What happens |
 | --- | --- |
-| **1 · Register** | The ME ID wallet registers once. The contract reads the DID with the Stargate query `/metaearth.did.Query/Did`: active, KYC level 2. |
-| **2 · Prove** | The browser makes a Groth16 proof of "a verified human" for a fresh address. The relayer submits it, and the account gets a fee grant for gas. |
-| **3 · Buy now** | Pay in 1, 3, 6 or 12 months: 0% for 1 and 3, 2.6% a month for 6 and 12. The pool pays the store 97% at once. |
-| **4 · Grow** | Every 3 on-time payments raise the limit: 25 → 50 → 100 tUSDT. Tier 1 opens cash loans, and the keeper can pay each installment automatically. |
-| **5 · Enforce** | One nullifier per human, so one account per person. A default blocks the person until it is repaid. |
-| **6 · Lend** | Anyone deposits tUSDT for pool shares. Lenders keep 80% of every fee. |
+| **1&nbsp;·&nbsp;Register** | The ME ID wallet registers once. The contract reads the DID with the Stargate query `/metaearth.did.Query/Did`: active, KYC level 2. |
+| **2&nbsp;·&nbsp;Prove** | The browser makes a Groth16 proof of "a verified human" for a fresh address. The relayer submits it, and the account gets a fee grant for gas. |
+| **3&nbsp;·&nbsp;Buy&nbsp;now** | Pay in 1, 3, 6 or 12 months: 0% for 1 and 3, 2.6% a month for 6 and 12. The pool pays the store 97% at once. |
+| **4&nbsp;·&nbsp;Grow** | Every 3 on-time payments raise the limit: 25 → 50 → 100 tUSDT. Tier 1 opens cash loans, and the keeper can pay each installment automatically. |
+| **5&nbsp;·&nbsp;Enforce** | One nullifier per human, so one account per person. A default blocks the person until it is repaid. |
+| **6&nbsp;·&nbsp;Lend** | Anyone deposits tUSDT for pool shares. Lenders keep 80% of every fee. |
 
 Also shipped: **Private Transfer**. Fixed notes of 1, 10 and 100 tUSDT move funds between an ME ID wallet and the account, with no transaction that links the two.
 
