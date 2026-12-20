@@ -4,17 +4,20 @@ import { PoolConsole } from "@/components/app/pool/PoolConsole";
 import { Loading, PageHead } from "@/components/app/ui";
 
 export const metadata: Metadata = {
-  title: "Lender Pool · Noctis Finance",
+  title: "Lend · Noctis Finance",
   description:
-    "Supply tUSDT liquidity to fund instant PayLater merchant payouts and earn merchant and tenor fees backed by single-nullifier sybil resistance.",
+    "Deposit tUSDT in the Noctis lender pool. Buyers' fees grow the value of your deposit; withdraw any time while the pool has free cash.",
 };
 
 export default function PoolPage() {
   return (
     <div className="flex flex-col">
-      <PageHead eyebrow="tUSDT LIQUIDITY" title="Lender Pool" />
+      <PageHead eyebrow="LENDER POOL · ME TESTNET" title="Lend">
+        Deposit tUSDT. Buyers&apos; fees grow the value of your deposit, and missed payments can reduce it. Withdraw
+        any time while the pool has free cash.
+      </PageHead>
 
-      <Suspense fallback={<Loading label="Loading lender pool state from ME Testnet…" />}>
+      <Suspense fallback={<Loading label="Loading the lender pool from ME Testnet…" />}>
         <PoolConsole />
       </Suspense>
     </div>

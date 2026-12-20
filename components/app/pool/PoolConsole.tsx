@@ -15,7 +15,6 @@ import {
   SplitBar,
   Stat,
   TxLink,
-  TxStep,
   type SplitSegment,
   type TxStepState,
 } from "@/components/app/ui";
@@ -73,6 +72,23 @@ function toTusdtNumber(baseUnits: bigint): number {
   return Number(baseUnits) / Number(TUSDT);
 }
 
+/** The state of one pool transaction in plain words, without the contract message name. */
+function TxStatus({ state }: { state: TxStepState }) {
+  if (state.status === "idle") return null;
+  return (
+    <div className="flex flex-wrap items-center gap-[10px] border-t border-dashed border-arche-line pt-[10px]">
+      {state.status === "failed" ? (
+        <span className="arche-mono text-[12px] leading-[18px] text-app-alert">{state.message}</span>
+      ) : state.status === "done" ? (
+        <Badge tone="accent">Confirmed</Badge>
+      ) : (
+        <Badge tone="live">Confirm in Keplr</Badge>
+      )}
+      {"hash" in state && state.hash && <TxLink hash={state.hash} />}
+    </div>
+  );
+}
+
 export function PoolConsole() {
   const { meAddress, connectKeplr, connecting } = useNoctisWallet();
   const poolQuery = usePool();
@@ -124,14 +140,14 @@ export function PoolConsole() {
   const splitSegments: SplitSegment[] = [
     {
       key: "cash",
-      label: "Cash",
+      label: "Free cash",
       value: toTusdtNumber(poolCash),
       displayValue: `${formatGroupedTusdt(poolCash, 2)}`,
       tone: "accent",
     },
     {
       key: "outstanding",
-      label: "Outstanding",
+      label: "Lent out",
       value: toTusdtNumber(poolOutstanding),
       displayValue: `${formatGroupedTusdt(poolOutstanding, 2)}`,
       tone: "ink",
@@ -145,7 +161,6 @@ export function PoolConsole() {
     },
   ];
 
-  // Deposit calculations & validation
   const parsedDeposit = depositInput.trim() === "" ? null : parseTusdt(depositInput);
   const depositInvalidFormat = depositInput.trim() !== "" && parsedDeposit === null;
   const estMintedShares =
@@ -160,11 +175,11 @@ export function PoolConsole() {
   } else if (depositInvalidFormat) {
     depositProblem = "Invalid amount (max 6 decimals)";
   } else if (parsedDeposit !== null && parsedDeposit > walletBalance) {
-    depositProblem = `Exceeds wallet (${formatGroupedTusdt(walletBalance, 2)} tUSDT)`;
+    depositProblem = `More than your wallet (${formatGroupedTusdt(walletBalance, 2)} tUSDT)`;
   } else if (poolWiped) {
-    depositProblem = "Pool value zero · deposits halted";
+    depositProblem = "The pool value is zero, so deposits are stopped";
   } else if (parsedDeposit !== null && parsedDeposit > 0n && estMintedShares === 0n) {
-    depositProblem = "Below 1 base share unit";
+    depositProblem = "Amount too small for one share unit";
   }
 
   const canDeposit =
@@ -176,7 +191,6 @@ export function PoolConsole() {
     estMintedShares > 0n &&
     !depositProblem;
 
-  // Withdraw calculations & validation
   const parsedWithdraw = withdrawInput.trim() === "" ? null : parseTusdt(withdrawInput);
   const withdrawInvalidFormat = withdrawInput.trim() !== "" && parsedWithdraw === null;
   const estWithdrawPayout =
@@ -193,13 +207,13 @@ export function PoolConsole() {
   if (!meAddress) {
     withdrawProblem = "Connect Keplr to withdraw";
   } else if (userShares === 0n) {
-    withdrawProblem = "No shares held";
+    withdrawProblem = "You have no shares yet";
   } else if (withdrawInvalidFormat) {
     withdrawProblem = "Invalid shares (max 6 decimals)";
   } else if (parsedWithdraw !== null && parsedWithdraw > userShares) {
-    withdrawProblem = `Exceeds owned (${formatGroupedTusdt(userShares, 4)} shares)`;
+    withdrawProblem = `More than your ${formatGroupedTusdt(userShares, 4)} shares`;
   } else if (exceedsLiquidCash) {
-    withdrawProblem = `Exceeds liquid (${formatGroupedTusdt(poolCash, 2)} tUSDT)`;
+    withdrawProblem = `More than the pool's free cash (${formatGroupedTusdt(poolCash, 2)} tUSDT)`;
   }
 
   const canWithdraw =
@@ -260,12 +274,11 @@ export function PoolConsole() {
 
   return (
     <div className="grid grid-cols-12 gap-[20px]">
-      {/* 1. Hero Share Value + Dual RingGauges + FlowRail + SplitBar + MetricTiles */}
       <Panel
         eyebrow="POOL · LIVE"
         aside={
           <div className="flex flex-wrap items-center gap-[8px]">
-            <Badge tone="live">{utilizationPct.toFixed(1)}% utilized</Badge>
+            <Badge tone="live">{utilizationPct.toFixed(1)}% lent out</Badge>
             <Badge tone="neutral">{DEPLOYMENT.chainId}</Badge>
             <AddressName address={DEPLOYMENT.contracts.noctis} head={8} tail={5} />
           </div>
@@ -278,12 +291,11 @@ export function PoolConsole() {
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-[22px]">
-            {/* Hero Row: XL Share Value + 2 RingGauge Dials */}
             <div className="flex flex-wrap items-center justify-between gap-[24px]">
               <Stat
                 size="xl"
                 tone="accent"
-                label="Share value"
+                label="Value of 1 share"
                 value={
                   pool ? (
                     formatShareValue(pool.share_value, 4)
@@ -291,7 +303,7 @@ export function PoolConsole() {
                     <Skeleton className="h-[88px] w-[260px] phone:h-[56px] phone:w-[190px]" />
                   )
                 }
-                unit="tUSDT / share"
+                unit="tUSDT"
               />
 
               <div className="flex flex-wrap items-center gap-[24px] phone:w-full phone:justify-around phone:gap-[16px]">
@@ -301,7 +313,7 @@ export function PoolConsole() {
                   size={116}
                   stroke={8}
                   center={pool ? `${utilizationPct.toFixed(0)}%` : "—"}
-                  label="Utilization"
+                  label="Lent out"
                   sub={pool ? `${formatGroupedTusdt(poolOutstanding, 0)} out` : undefined}
                   tone={utilizationPct > 85 ? "expired" : "accent"}
                 />
@@ -311,51 +323,48 @@ export function PoolConsole() {
                   size={116}
                   stroke={8}
                   center={pool ? `${liquidPct.toFixed(0)}%` : "—"}
-                  label="Liquid"
+                  label="Free cash"
                   sub={pool ? `${formatGroupedTusdt(poolCash, 0)} free` : undefined}
                   tone="ink"
                 />
               </div>
             </div>
 
-            {/* Compact Capital Flow Rail */}
             <FlowRail
               compact
               nodes={[
-                { label: "Lenders", sub: "tUSDT", icon: "wallet" },
+                { label: "You", sub: "Deposit tUSDT", icon: "wallet" },
                 {
                   label: "Pool",
-                  sub: `${lenderSharePct}% Fee`,
+                  sub: `Earns ${lenderSharePct}% of fees`,
                   icon: "pool",
                   tone: "accent",
                 },
                 {
-                  label: "Merchants",
-                  sub: `${merchantPayoutPct}%`,
+                  label: "Stores",
+                  sub: `Paid ${merchantPayoutPct}% upfront`,
                   icon: "store",
                   tone: "ink",
                 },
               ]}
             />
 
-            {/* Capital Composition Bar */}
             <SplitBar
               segments={splitSegments}
               height={26}
-              ariaLabel="Pool capital breakdown"
+              ariaLabel="Pool money: free cash, lent out and written off"
             />
 
-            {/* Compact MetricTile Grid */}
             <div className="grid grid-cols-4 gap-[12px] tablet:grid-cols-2 phone:grid-cols-2">
               <MetricTile
                 icon="layers"
-                label="TVL"
+                label="Pool value"
                 value={pool ? formatGroupedTusdt(poolValue, 2) : <Skeleton className="h-[24px] w-[80px]" />}
                 unit="tUSDT"
               />
               <MetricTile
                 icon="coins"
-                label="Cash"
+                label="Free cash"
                 tone="accent"
                 value={pool ? formatGroupedTusdt(poolCash, 2) : <Skeleton className="h-[24px] w-[80px]" />}
                 unit="tUSDT"
@@ -363,32 +372,32 @@ export function PoolConsole() {
               />
               <MetricTile
                 icon="activity"
-                label="Outstanding"
+                label="Lent out"
                 value={pool ? formatGroupedTusdt(poolOutstanding, 2) : <Skeleton className="h-[24px] w-[80px]" />}
                 unit="tUSDT"
                 barPct={utilizationPct}
               />
               <MetricTile
                 icon="pool"
-                label="Total Shares"
+                label="Total shares"
                 value={pool ? formatGroupedTusdt(totalShares, 2) : <Skeleton className="h-[24px] w-[80px]" />}
               />
               <MetricTile
                 icon="bolt"
-                label="Lender Fees"
+                label="Fees to lenders"
                 tone={feesToLenders > 0n ? "accent" : "default"}
                 value={pool ? formatGroupedTusdt(feesToLenders, 2) : <Skeleton className="h-[24px] w-[72px]" />}
                 unit="tUSDT"
               />
               <MetricTile
                 icon="shield"
-                label="Protocol Fees"
+                label="Protocol fees"
                 value={pool ? formatGroupedTusdt(protocolFees, 2) : <Skeleton className="h-[24px] w-[72px]" />}
                 unit="tUSDT"
               />
               <MetricTile
                 icon="alert"
-                label="Written Off"
+                label="Written off"
                 tone={writtenOff > 0n ? "expired" : "default"}
                 value={pool ? formatGroupedTusdt(writtenOff, 2) : <Skeleton className="h-[24px] w-[72px]" />}
                 unit="tUSDT"
@@ -404,7 +413,6 @@ export function PoolConsole() {
         )}
       </Panel>
 
-      {/* 2. Your Position Horizontal 4-Tile Strip + 1-Click Faucet 1K */}
       <Panel
         eyebrow="YOUR POSITION"
         aside={
@@ -418,7 +426,7 @@ export function PoolConsole() {
                 className="wl-btn app-focus arche-mono inline-flex h-[32px] cursor-pointer items-center gap-[6px] border border-arche-accent bg-white px-[12px] text-[11px] font-semibold uppercase tracking-[0.05em] text-arche-accent transition-colors hover:bg-arche-accent hover:text-white"
               >
                 <Glyph name="coins" size={13} />
-                {faucetMutation.isPending ? "Claiming…" : "Faucet 1K"}
+                {faucetMutation.isPending ? "Claiming…" : "Get 1K test tUSDT"}
               </button>
             </div>
           ) : (
@@ -458,7 +466,7 @@ export function PoolConsole() {
             <div className="grid grid-cols-4 gap-[12px] tablet:grid-cols-2 phone:grid-cols-2">
               <MetricTile
                 icon="layers"
-                label="Shares"
+                label="Your shares"
                 value={
                   positionQuery.isLoading && !position ? (
                     <Skeleton className="h-[24px] w-[80px]" />
@@ -469,7 +477,7 @@ export function PoolConsole() {
               />
               <MetricTile
                 icon="coins"
-                label="Value"
+                label="Your value"
                 tone="accent"
                 value={
                   positionQuery.isLoading && !position ? (
@@ -482,7 +490,7 @@ export function PoolConsole() {
               />
               <MetricTile
                 icon="activity"
-                label="Pool %"
+                label="Your part of the pool"
                 value={
                   positionQuery.isLoading && !position ? (
                     <Skeleton className="h-[24px] w-[60px]" />
@@ -494,7 +502,7 @@ export function PoolConsole() {
               />
               <MetricTile
                 icon="wallet"
-                label="Wallet"
+                label="In your wallet"
                 value={
                   balanceQuery.isLoading && balanceQuery.data === undefined ? (
                     <Skeleton className="h-[24px] w-[80px]" />
@@ -527,10 +535,9 @@ export function PoolConsole() {
         )}
       </Panel>
 
-      {/* 3. Deposit Panel */}
       <Panel
-        eyebrow="DEPOSIT"
-        title="Supply tUSDT"
+        eyebrow="WALLET TO POOL"
+        title="Deposit"
         aside={
           <span className="inline-flex h-[32px] w-[32px] items-center justify-center border border-dashed border-arche-line bg-white text-arche-accent">
             <Glyph name="arrowDown" size={15} />
@@ -540,7 +547,7 @@ export function PoolConsole() {
       >
         <div className="flex flex-1 flex-col gap-[16px]">
           <PoolAmountField
-            label={`Amount · ${formatGroupedTusdt(walletBalance, 2)} avail`}
+            label={`Amount · ${formatGroupedTusdt(walletBalance, 2)} in wallet`}
             unit="tUSDT"
             value={depositInput}
             onChange={(val) => {
@@ -555,48 +562,36 @@ export function PoolConsole() {
             hintTone={depositProblem ? "alert" : "faint"}
           />
 
-          {/* Crisp 1-line live output badge */}
           <div className="flex flex-wrap items-center justify-between gap-[8px] border border-dashed border-arche-line bg-white px-[14px] py-[10px]">
             <span className="arche-mono app-num inline-flex items-center gap-[6px] text-[12px] font-semibold text-arche-accent">
               <Glyph name="layers" size={13} />
               {estMintedShares !== null
                 ? `≈ ${formatGroupedTusdt(estMintedShares, 4)} shares`
-                : `1 share = ${formatShareValue(pool?.share_value, 4)}`}
+                : `1 share = ${formatShareValue(pool?.share_value, 4)} tUSDT`}
             </span>
             <Badge tone={estMintedShares !== null ? "accent" : "neutral"}>
-              {postDepositSharePct.toFixed(2)}% pool
+              {postDepositSharePct.toFixed(2)}% of pool
             </Badge>
           </div>
 
-          <ol className="mt-auto">
-            <TxStep
-              index={1}
-              label="pool_deposit"
-              state={depositStep}
-              detail={
-                parsedDeposit && parsedDeposit > 0n
-                  ? `${formatGroupedTusdt(parsedDeposit, 2)} tUSDT → CW20 Send`
-                  : undefined
-              }
+          <div className="mt-auto flex flex-col gap-[16px]">
+            <TxStatus state={depositStep} />
+            <ActionButton
+              size="large"
+              tone="primary"
+              label={depositMutation.isPending ? "Working…" : "Deposit tUSDT"}
+              hoverLabel={depositMutation.isPending ? "Check Keplr…" : undefined}
+              disabled={!canDeposit}
+              onClick={() => void handleDeposit()}
+              className="self-start"
             />
-          </ol>
-
-          <ActionButton
-            size="large"
-            tone="primary"
-            label={depositMutation.isPending ? "Working…" : "Deposit tUSDT"}
-            hoverLabel={depositMutation.isPending ? "Check Keplr…" : "1 transaction"}
-            disabled={!canDeposit}
-            onClick={() => void handleDeposit()}
-            className="self-start"
-          />
+          </div>
         </div>
       </Panel>
 
-      {/* 4. Withdraw Panel */}
       <Panel
-        eyebrow="WITHDRAW"
-        title="Burn Shares"
+        eyebrow="POOL TO WALLET"
+        title="Withdraw"
         aside={
           <span className="inline-flex h-[32px] w-[32px] items-center justify-center border border-dashed border-arche-line bg-white text-black">
             <Glyph name="upload" size={15} />
@@ -606,7 +601,7 @@ export function PoolConsole() {
       >
         <div className="flex flex-1 flex-col gap-[16px]">
           <PoolAmountField
-            label={`Shares · ${formatGroupedTusdt(userShares, 4)} owned`}
+            label={`Shares · ${formatGroupedTusdt(userShares, 4)} yours`}
             unit="SHARES"
             value={withdrawInput}
             onChange={(val) => {
@@ -621,7 +616,6 @@ export function PoolConsole() {
             hintTone="alert"
           />
 
-          {/* Crisp 1-line live output badge */}
           <div className="flex flex-wrap items-center justify-between gap-[8px] border border-dashed border-arche-line bg-white px-[14px] py-[10px]">
             <span className="arche-mono app-num inline-flex items-center gap-[6px] text-[12px] font-semibold text-arche-accent">
               <Glyph name="coins" size={13} />
@@ -630,11 +624,10 @@ export function PoolConsole() {
                 : "≈ 0.0000 tUSDT"}
             </span>
             <Badge tone="neutral">
-              Free {formatGroupedTusdt(poolCash, 0)}
+              Free cash {formatGroupedTusdt(poolCash, 0)}
             </Badge>
           </div>
 
-          {/* Visual warning chip (no paragraph!) + 1-click Cap to liquid */}
           {exceedsLiquidCash && estWithdrawPayout !== null && (
             <div
               role="alert"
@@ -642,7 +635,7 @@ export function PoolConsole() {
             >
               <span className="arche-mono app-num inline-flex items-center gap-[6px] text-[11px] font-medium uppercase tracking-[0.04em] text-app-expired-ink">
                 <Glyph name="alert" size={13} />
-                Exceeds liquid ({formatGroupedTusdt(poolCash, 2)})
+                More than free cash ({formatGroupedTusdt(poolCash, 2)})
               </span>
               {maxLiquidUserShares > 0n && (
                 <button
@@ -650,34 +643,24 @@ export function PoolConsole() {
                   onClick={() => setWithdrawInput(formatExactBaseUnits(maxLiquidUserShares))}
                   className="wl-btn app-focus arche-mono cursor-pointer border border-app-expired bg-white px-[10px] py-[4px] text-[10px] font-semibold uppercase tracking-[0.05em] text-app-expired-ink transition-colors hover:bg-app-expired hover:text-white"
                 >
-                  Cap to liquid
+                  Use max
                 </button>
               )}
             </div>
           )}
 
-          <ol className="mt-auto">
-            <TxStep
-              index={1}
-              label="pool_withdraw"
-              state={withdrawStep}
-              detail={
-                parsedWithdraw && parsedWithdraw > 0n && estWithdrawPayout !== null
-                  ? `${formatGroupedTusdt(parsedWithdraw, 4)} shares → ≈ ${formatGroupedTusdt(estWithdrawPayout, 2)} tUSDT`
-                  : undefined
-              }
+          <div className="mt-auto flex flex-col gap-[16px]">
+            <TxStatus state={withdrawStep} />
+            <ActionButton
+              size="large"
+              tone="secondary"
+              label={withdrawMutation.isPending ? "Working…" : "Withdraw"}
+              hoverLabel={withdrawMutation.isPending ? "Check Keplr…" : undefined}
+              disabled={!canWithdraw}
+              onClick={() => void handleWithdraw()}
+              className="self-start"
             />
-          </ol>
-
-          <ActionButton
-            size="large"
-            tone="secondary"
-            label={withdrawMutation.isPending ? "Working…" : "Withdraw shares"}
-            hoverLabel={withdrawMutation.isPending ? "Check Keplr…" : "1 transaction"}
-            disabled={!canWithdraw}
-            onClick={() => void handleWithdraw()}
-            className="self-start"
-          />
+          </div>
         </div>
       </Panel>
     </div>
