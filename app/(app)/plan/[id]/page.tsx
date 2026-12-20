@@ -7,7 +7,7 @@ type Params = Promise<{ id: string }>;
 
 export const metadata: Metadata = {
   title: "Plan · Noctis Finance",
-  description: "One installment plan on ME Testnet: principal, fee, schedule and repayment.",
+  description: "One plan on ME Testnet: its price, fee, payments and what is still due.",
 };
 
 async function Plan({ params }: { params: Params }) {

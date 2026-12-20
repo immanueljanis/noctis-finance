@@ -6,7 +6,6 @@ import { useState } from "react";
 import {
   ActionButton,
   AddressName,
-  Badge,
   Countdown,
   EmptyState,
   Glyph,
@@ -14,26 +13,21 @@ import {
   MetricTile,
   PageHead,
   Panel,
-  PlanStatusBadge,
   Table,
   TxStep,
   useNow,
   type TxStepState,
 } from "@/components/app/ui";
+import { AccountGate } from "@/components/app/plans/AccountGate";
+import { PaymentBadge, PlanBadge } from "@/components/app/plans/PlanBadge";
 import { queryPlan } from "@/lib/chain";
 import { DEPLOYMENT } from "@/lib/deployment";
-import { useAccount, useMerchants, usePayInstallment, useProtocolConfig } from "@/lib/hooks/useNoctis";
-import { formatTusdt, nextUnpaid, type Installment } from "@/lib/noctis";
-import { useNoctisWallet } from "@/lib/wallet";
+import { useAccountStatus } from "@/lib/hooks/useAccountStatus";
+import { useMerchants, usePayInstallment, useProtocolConfig } from "@/lib/hooks/useNoctis";
+import { formatTusdt, nextUnpaid } from "@/lib/noctis";
+import { PLAN_STATUS_LABEL, demoTimeNote, minutesText, paymentState, planLabel } from "@/lib/plans";
 
 const utcClock = (unixSec: number) => `${new Date(unixSec * 1_000).toISOString().slice(11, 19)} UTC`;
-
-function InstallmentBadge({ inst, nowSec, graceSeconds }: { inst: Installment; nowSec: number | null; graceSeconds: number }) {
-  if (inst.paid_at !== null) return inst.on_time ? <Badge tone="accent">On time</Badge> : <Badge tone="expired">Late</Badge>;
-  if (nowSec === null || nowSec <= inst.due) return <Badge tone="neutral">Queued</Badge>;
-  if (nowSec <= inst.due + graceSeconds) return <Badge tone="expired">Grace</Badge>;
-  return <Badge tone="alert">Overdue</Badge>;
-}
 
 export function PlanDetail({ id }: { id: string }) {
   const planId = Number(id);
@@ -44,8 +38,7 @@ export function PlanDetail({ id }: { id: string }) {
     enabled: validId,
     retry: false,
   });
-  const { noctisAddress } = useNoctisWallet();
-  const account = useAccount(noctisAddress);
+  const { status, noctisAddress, account } = useAccountStatus();
   const merchants = useMerchants();
   const config = useProtocolConfig();
   const pay = usePayInstallment();
@@ -62,15 +55,15 @@ export function PlanDetail({ id }: { id: string }) {
       <EmptyState
         title={missing ? `Plan ${id} not found` : `Could not load plan ${id}`}
         action={
-          <Link href="/store" className="inline-flex">
-            <ActionButton label="Go to the store" tone="secondary" size="small" />
+          <Link href="/plans" className="inline-flex">
+            <ActionButton label="Go to My Plans" tone="secondary" size="small" />
           </Link>
         }
       >
         {!validId
-          ? "A plan id is a whole number."
+          ? "A plan number is a whole number."
           : missing
-            ? "No plan has this id on ME Testnet."
+            ? "No plan has this number on ME Testnet."
             : "ME Testnet did not answer. Try again in a moment."}
       </EmptyState>
     );
@@ -79,12 +72,11 @@ export function PlanDetail({ id }: { id: string }) {
 
   const p = plan.data;
   const next = nextUnpaid(p);
-  const nextIndex = next ? p.installments.indexOf(next) : -1;
   const paidCount = p.installments.filter((i) => i.paid_at !== null).length;
   const merchantName = merchants.data?.find((m) => m.address === p.merchant)?.name;
   const isOwner = noctisAddress === p.account;
-  const balance = BigInt(account.data?.account.balance ?? "0");
-  const short = next && isOwner && account.data ? BigInt(next.amount) - balance : 0n;
+  const balance = BigInt(account?.account.balance ?? "0");
+  const short = next && isOwner && account ? BigInt(next.amount) - balance : 0n;
 
   async function payNext() {
     setPayState({ status: "mining" });
@@ -100,44 +92,53 @@ export function PlanDetail({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <PageHead eyebrow={`${p.kind === "paylater" ? "PAY LATER" : "CASH LOAN"} · PLAN`} title={`Plan #${p.id}`} />
-      <div className="-mt-[16px] flex flex-wrap items-center gap-[8px]">
-        <PlanStatusBadge status={p.status} />
-        <Badge tone="neutral">1 month = {Math.round(monthSeconds / 60)} min</Badge>
-        <Badge tone="neutral">Grace {Math.round(graceSeconds / 60)} min</Badge>
+      <PageHead eyebrow={`PLAN #${p.id} · ${p.kind === "paylater" ? "PAY LATER" : "CASH LOAN"}`} title={planLabel(p)} />
+      <div className="-mt-[16px] flex flex-wrap items-center gap-[12px]">
+        <Link href="/plans" className="inline-flex">
+          <ActionButton label="← My Plans" hoverLabel="All plans" tone="secondary" size="small" />
+        </Link>
+        <PlanBadge status={p.status} />
+        <span className="arche-mono inline-flex items-center gap-[6px] text-[12px] text-app-muted">
+          <Glyph name="clock" size={13} className="text-arche-accent" />
+          {demoTimeNote(monthSeconds)}. You have {minutesText(graceSeconds)} after each due time to pay.
+        </span>
       </div>
 
       <section aria-label="Plan summary" className="grid grid-cols-4 gap-[12px] tablet:grid-cols-2 phone:grid-cols-2">
-        <MetricTile icon="card" label="Principal" value={formatTusdt(p.principal)} unit="tUSDT" tone="accent" />
+        <MetricTile
+          icon="card"
+          label={p.kind === "paylater" ? "Price" : "Borrowed"}
+          value={formatTusdt(p.principal)}
+          unit="tUSDT"
+          tone="accent"
+        />
         <MetricTile icon="coins" label="Fee" value={formatTusdt(p.fee)} unit="tUSDT" />
         <MetricTile
           icon="layers"
-          label="Tenor"
+          label="Payments"
           value={`${paidCount}/${p.tenor}`}
-          unit="paid"
+          unit="made"
           barPct={(paidCount / p.tenor) * 100}
         />
         <MetricTile
           icon={p.status === "default" ? "alert" : "check"}
           label="Status"
-          value={p.status.toUpperCase()}
+          value={PLAN_STATUS_LABEL[p.status]}
           tone={p.status === "default" ? "alert" : p.status === "paid" ? "accent" : "default"}
         />
       </section>
 
-      <Panel eyebrow="Schedule" title="Installments">
-        <dl className="arche-mono mb-[16px] grid grid-cols-4 gap-[12px] text-[12px] tablet:grid-cols-2 phone:grid-cols-1">
+      <Panel eyebrow="Schedule" title="Payments">
+        <dl className="arche-mono mb-[16px] grid grid-cols-3 gap-[12px] text-[12px] tablet:grid-cols-2 phone:grid-cols-1">
           <div className="flex flex-col gap-[4px]">
-            <dt className="text-[11px] uppercase tracking-[0.05em] text-app-faint">Merchant</dt>
+            <dt className="text-[11px] uppercase tracking-[0.05em] text-app-faint">Store</dt>
             <dd>{p.merchant ? <AddressName address={p.merchant} label={merchantName} /> : "Cash loan"}</dd>
           </div>
-          <div className="flex min-w-0 flex-col gap-[4px]">
-            <dt className="text-[11px] uppercase tracking-[0.05em] text-app-faint">Order</dt>
-            <dd className="truncate text-black" title={p.order_id ?? ""}>{p.order_id ?? "—"}</dd>
-          </div>
           <div className="flex flex-col gap-[4px]">
-            <dt className="text-[11px] uppercase tracking-[0.05em] text-app-faint">Account</dt>
-            <dd><AddressName address={p.account} /></dd>
+            <dt className="text-[11px] uppercase tracking-[0.05em] text-app-faint">Private account</dt>
+            <dd>
+              <AddressName address={p.account} />
+            </dd>
           </div>
           <div className="flex flex-col gap-[4px]">
             <dt className="text-[11px] uppercase tracking-[0.05em] text-app-faint">Started</dt>
@@ -165,14 +166,9 @@ export function PlanDetail({ id }: { id: string }) {
                     {inst.paid_at === null && <Countdown targetSeconds={inst.due} doneLabel="Due" />}
                   </span>
                 </td>
-                <td className="text-right font-medium text-black">
-                  {formatTusdt(inst.amount, 6)} tUSDT
-                  <span className="ml-[6px] text-[10px] font-normal text-app-faint">
-                    ({formatTusdt(inst.principal_part, 6)}+{formatTusdt(inst.fee_part, 6)})
-                  </span>
-                </td>
+                <td className="text-right font-medium text-black">{formatTusdt(inst.amount, 6)} tUSDT</td>
                 <td>
-                  <InstallmentBadge inst={inst} nowSec={nowSec} graceSeconds={graceSeconds} />
+                  <PaymentBadge state={paymentState(inst, nowSec, graceSeconds)} />
                 </td>
                 <td className="text-right text-app-muted">{inst.paid_at === null ? "—" : utcClock(inst.paid_at)}</td>
               </tr>
@@ -184,38 +180,35 @@ export function PlanDetail({ id }: { id: string }) {
           {!next ? (
             <span className="arche-mono inline-flex items-center gap-[8px] text-[12px] text-black">
               <Glyph name="check" size={14} className="text-arche-accent" />
-              Every installment is paid.
+              Every payment is made.
             </span>
+          ) : status !== "ready" ? (
+            <AccountGate status={status} unlockLabel="Unlock to pay" />
           ) : !isOwner ? (
-            <div className="flex flex-wrap items-center justify-between gap-[12px]">
-              <span className="arche-mono inline-flex items-center gap-[8px] text-[12px] text-app-muted">
-                <Glyph name="key" size={14} className="text-arche-accent" />
-                Only the anonymous account that owns this plan can pay it.
-              </span>
-              <Link href="/account" className="inline-flex">
-                <ActionButton label="Open Account" hoverLabel="/account →" tone="secondary" size="small" />
-              </Link>
-            </div>
+            <span className="arche-mono inline-flex items-center gap-[8px] text-[12px] text-app-muted">
+              <Glyph name="key" size={14} className="text-arche-accent" />
+              This plan belongs to another private account. Only that account can pay it.
+            </span>
           ) : (
             <div className="flex flex-wrap items-center gap-[12px]">
               <ActionButton
                 tone="accent"
                 size="large"
-                label={pay.isPending ? "Paying…" : `Pay #${nextIndex + 1} · ${formatTusdt(next.amount)} tUSDT`}
-                hoverLabel="From Noctis balance"
+                label={pay.isPending ? "Paying…" : `Pay ${formatTusdt(next.amount)} tUSDT`}
+                hoverLabel="From your balance"
                 disabled={pay.isPending || plan.isFetching || short > 0n}
                 onClick={() => void payNext()}
               />
               {short > 0n && (
                 <Link href="/account" className="arche-mono app-link text-[12px] text-app-alert">
-                  Top up {formatTusdt(short)} tUSDT on /account →
+                  Add {formatTusdt(short)} tUSDT to your balance →
                 </Link>
               )}
             </div>
           )}
           {payState.status !== "idle" && (
             <ol>
-              <TxStep index={1} label={`pay_installment #${p.id}`} state={payState} />
+              <TxStep index={1} label="Payment" state={payState} />
             </ol>
           )}
         </div>
