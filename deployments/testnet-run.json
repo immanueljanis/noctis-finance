@@ -1,0 +1,314 @@
+{
+  "chainId": "mechain_400-1",
+  "rest": "https://beta-hub-1317.explorer-testnet.me",
+  "contracts": {
+    "tusdt": "me16a68pskywpvqx34ngsg4peum40d0xq3x0zm0y2ujmgjwfd7wsq6q49rt53",
+    "noctis": "me1zsfmlg3qjgl6ksagsxdkklmgzu4ferjz7ukpenax0y6w8sj4cujqlmzzfh"
+  },
+  "ranAt": "2026-12-20T07:47:57.465Z",
+  "records": [
+    {
+      "flow": "register",
+      "step": "register ME ID commitment",
+      "signer": "me17upsqd3tns4nz8snznam57jp84l5szgrwdeh80",
+      "tx": "B6D2C90B4BC86F0F5C06E69E0C3396CBD180AC4D38EDBBDF4326075DF70AE2D1",
+      "height": 5945205,
+      "gasUsed": 238554
+    },
+    {
+      "flow": "register",
+      "step": "second register, same DID",
+      "signer": "me17upsqd3tns4nz8snznam57jp84l5szgrwdeh80",
+      "rejectedWith": "AlreadyRegistered"
+    },
+    {
+      "flow": "register",
+      "step": "register without a DID",
+      "signer": "me10042er05xgvegchc2mryacx26n498c7w67gfjj",
+      "rejectedWith": "NoActiveDid: me10042er05xgvegchc2mryacx26n498c7w67gfjj has no active ME ID"
+    },
+    {
+      "flow": "account",
+      "step": "open account + fee grant (relayer)",
+      "signer": "me10042er05xgvegchc2mryacx26n498c7w67gfjj",
+      "tx": "5CBD16D30BF028BD419289BF1B309E25257B058FB0A60F0AF8F14B5E751704FE",
+      "height": 5945206,
+      "gasUsed": 529242
+    },
+    {
+      "flow": "account",
+      "step": "proof reused for another address",
+      "signer": "me10042er05xgvegchc2mryacx26n498c7w67gfjj",
+      "rejectedWith": "WrongMessage"
+    },
+    {
+      "flow": "account",
+      "step": "tUSDT faucet",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "B428968C81E3C3D17510B2B478930FF89E7EFB3412BEED140D7F8BB3EEDE4C98",
+      "height": 5945207,
+      "gasUsed": 219170
+    },
+    {
+      "flow": "account",
+      "step": "top up 60 tUSDT",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "0197499389034BEC2A05DAC39EAFC9E0F8EA9F7554753E098FB56336C8528045",
+      "height": 5945208,
+      "gasUsed": 293655
+    },
+    {
+      "flow": "paylater",
+      "step": "checkout Cloud VPS 3 months, 15 x3",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "7402580D93408087B599E0B226A05BE9ED911870625E281B18ED124545DC6B2F",
+      "height": 5945209,
+      "gasUsed": 433914
+    },
+    {
+      "flow": "paylater",
+      "step": "merchant received",
+      "signer": "me1c364m0wvj48j7aggts4nx80sg9043x258j68y6",
+      "note": "14.55 tUSDT for a 15.00 price",
+      "tx": "7402580D93408087B599E0B226A05BE9ED911870625E281B18ED124545DC6B2F"
+    },
+    {
+      "flow": "paylater",
+      "step": "same order id again",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "rejectedWith": "DuplicateOrder"
+    },
+    {
+      "flow": "paylater",
+      "step": "over the limit",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "rejectedWith": "LimitExceeded: free limit is 10000000"
+    },
+    {
+      "flow": "paylater",
+      "step": "pay installment 1 of 3",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "7D0EB1D6E38FD4B572CF2C2DDA9A5761E621D611A31BE207E9B7ED7DF3A4CE31",
+      "height": 5945210,
+      "gasUsed": 246802
+    },
+    {
+      "flow": "paylater",
+      "step": "pay installment 2 of 3",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "23ECC10A5519656427B62A1720F834D61DC581F33701887DDD642879CCD15F3B",
+      "height": 5945211,
+      "gasUsed": 247016
+    },
+    {
+      "flow": "paylater",
+      "step": "pay installment 3 of 3",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "C5B3A178D7FAF1B4C50DF4EBEDC81D3181A7EE6D8FFE5367D86A23CF0F767AB5",
+      "height": 5945212,
+      "gasUsed": 248968
+    },
+    {
+      "flow": "paylater",
+      "step": "tier after on-time payments",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "note": "tier 1, on time 3, limit 50.00"
+    },
+    {
+      "flow": "lender",
+      "step": "faucet for the lender",
+      "signer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+      "tx": "D2DE110773F6765B9D12825083C197E49293B8CFFA23F64FA604B3D6AA8A2309",
+      "height": 5945213,
+      "gasUsed": 190536
+    },
+    {
+      "flow": "lender",
+      "step": "deposit 100 tUSDT into the pool",
+      "signer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+      "tx": "E7A8FB88D1D45B747221FC8EE2594D09FE095E97A1F68BBAC86432B4C525C09C",
+      "height": 5945214,
+      "gasUsed": 278183
+    },
+    {
+      "flow": "lender",
+      "step": "withdraw 10 shares",
+      "signer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+      "tx": "F132C6632BC4619C245B3E1F7C5C2D86915CC0AE8D81E968CE578273D79C5FCF",
+      "height": 5945215,
+      "gasUsed": 266535
+    },
+    {
+      "flow": "lender",
+      "step": "pool after deposit and withdraw",
+      "signer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+      "note": "value 1090.35, share value 1.000360000876799591"
+    },
+    {
+      "flow": "cash",
+      "step": "borrow 5 tUSDT for 1 month",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "A6C102BF61B0981AC76260660FB60CD006ED8BCF1F4AA9CA057F7462A5F32DD6",
+      "height": 5945216,
+      "gasUsed": 254617
+    },
+    {
+      "flow": "autodebit",
+      "step": "turn autodebit on",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "B1B659A957688118EBE286575C5A3C9F2BCC0CCE0EEB0BB677B30159CBA27ADC",
+      "height": 5945217,
+      "gasUsed": 201788
+    },
+    {
+      "flow": "autodebit",
+      "step": "checkout RPC API credits, 10 x1",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "9BA5481EF85CDB3EA5BCBB07DFD0E276B15220A9767269FB2546C9A02FD46004",
+      "height": 5945218,
+      "gasUsed": 431233
+    },
+    {
+      "flow": "autodebit",
+      "step": "keeper autodebit plan 2",
+      "signer": "me1s6t034smvxksnqqyne4p6l8dg29ukhatvmgfxh",
+      "tx": "14D3363E1A9BF7C5A05FE13DAFE0C68BA3CF7480C2AE0B56F4BDD6444851F6D9"
+    },
+    {
+      "flow": "autodebit",
+      "step": "keeper autodebit plan 3",
+      "signer": "me1s6t034smvxksnqqyne4p6l8dg29ukhatvmgfxh",
+      "tx": "B6500AB103FEE83D2E1B8519F35A142E2E3D805DBD96184721CAFE201C294582"
+    },
+    {
+      "flow": "shield",
+      "step": "tUSDT faucet",
+      "signer": "me17upsqd3tns4nz8snznam57jp84l5szgrwdeh80",
+      "tx": "F20E699B470EAA63742F2E9D08DFC020ABD127D520101D10C42EDD6AE307BDF3",
+      "height": 5945247,
+      "gasUsed": 192934
+    },
+    {
+      "flow": "shield",
+      "step": "ME ID wallet deposits a 10 note",
+      "signer": "me17upsqd3tns4nz8snznam57jp84l5szgrwdeh80",
+      "tx": "C9636A009AD1051C3AAAA921F3FF230521FEF66A6B335C11BDD9A2745C0C2D70",
+      "height": 5945248,
+      "gasUsed": 321682
+    },
+    {
+      "flow": "shield",
+      "step": "spend while the note tree holds one note",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "rejectedWith": "AnonymitySetTooSmall: root covers 1 leaves, minimum is 2"
+    },
+    {
+      "flow": "shield",
+      "step": "ME ID wallet deposits a second 10 note",
+      "signer": "me17upsqd3tns4nz8snznam57jp84l5szgrwdeh80",
+      "tx": "359595F3ACC22576E52FE1D91261EA63F9A9DC58F44DFDFC281F511851F8A0A8",
+      "height": 5945262,
+      "gasUsed": 326802
+    },
+    {
+      "flow": "shield",
+      "step": "account spends the note into its balance",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "5582480AD7774CFBE6147B2985B8A634AD7E0B9C9BF814ABC8642A704BE2611C",
+      "height": 5945263,
+      "gasUsed": 483164
+    },
+    {
+      "flow": "shield",
+      "step": "same note again",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "rejectedWith": "NullifierUsed"
+    },
+    {
+      "flow": "shield",
+      "step": "account turns 10 of balance into a note",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "A801302EA6F7A07787F1E6334722272538487D9007D9BE364293B874F27C7990",
+      "height": 5945264,
+      "gasUsed": 260665
+    },
+    {
+      "flow": "shield",
+      "step": "withdraw to a wallet without a DID",
+      "signer": "me10042er05xgvegchc2mryacx26n498c7w67gfjj",
+      "rejectedWith": "NoActiveDid: me10042er05xgvegchc2mryacx26n498c7w67gfjj has no active ME ID"
+    },
+    {
+      "flow": "shield",
+      "step": "relayer pays the note to an ME ID wallet",
+      "signer": "me10042er05xgvegchc2mryacx26n498c7w67gfjj",
+      "tx": "9EAE20D6BB2398C836EFBDB80E852ED0EFBD313B3D1DBE4ED454FC5BC63E6B70",
+      "height": 5945278,
+      "gasUsed": 537096
+    },
+    {
+      "flow": "admin",
+      "step": "pause",
+      "signer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+      "tx": "F879AEABFA1401E72CBCEECCF066C5FA2EEA78690EEA7D5C4A1DF7273DA8EF06",
+      "height": 5945279,
+      "gasUsed": 176000
+    },
+    {
+      "flow": "admin",
+      "step": "checkout while paused",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "rejectedWith": "Paused"
+    },
+    {
+      "flow": "admin",
+      "step": "unpause",
+      "signer": "me1gp4cmfzpz0muukacuul96fypeam9fam7awyzj9",
+      "tx": "5B9A760B140DC228AADF92D5B3363E33B5579060ACE861B2126193507B019BEF",
+      "height": 5945280,
+      "gasUsed": 176158
+    },
+    {
+      "flow": "default",
+      "step": "turn autodebit off",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "E4AE58137CF2A0FC61F71B8838CB50FE9FE15102A4A5E6CCD16A5770EA84FDAE",
+      "height": 5945281,
+      "gasUsed": 201318
+    },
+    {
+      "flow": "default",
+      "step": "checkout Domain 1 year, 12 x1",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "F7740193CA157B0C878B1F24CE0DE3D57EF73D4A514821314B23084AFC2558F9",
+      "height": 5945282,
+      "gasUsed": 427921
+    },
+    {
+      "flow": "default",
+      "step": "keeper mark_default",
+      "signer": "me1s6t034smvxksnqqyne4p6l8dg29ukhatvmgfxh",
+      "tx": "DCDACCE21509C79187E87E761D63BC13BE1B9CBB73F8CB6785B475F3EE50DB6C"
+    },
+    {
+      "flow": "default",
+      "step": "checkout while blocked",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "rejectedWith": "AccountBlocked"
+    },
+    {
+      "flow": "default",
+      "step": "repay plan 4",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "tx": "EB41F329FD24CD7581C10601E87C0949DF1EB62FFE8848E5D229B07FCA2DFA39",
+      "height": 5945334,
+      "gasUsed": 237404
+    },
+    {
+      "flow": "default",
+      "step": "account after full repayment",
+      "signer": "me1q9lsa3nkdt0y79zdr370t8zp3sm4zc357z9fwk",
+      "note": "blocked false, tier 0, defaults 1"
+    }
+  ]
+}
