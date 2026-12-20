@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "./BrandMark";
 
 export function Logo({
   className = "",
@@ -9,8 +10,13 @@ export function Logo({
   href?: string;
   label?: string;
 }) {
-  const classes = `flex w-[140px] shrink-0 items-center text-black ${className}`;
-  const wordmark = <p className="arche-logo">{label}</p>;
+  const classes = `flex shrink-0 items-center gap-[10px] text-black ${className}`;
+  const wordmark = (
+    <>
+      <BrandMark size={26} />
+      <p className="arche-logo">{label}</p>
+    </>
+  );
   return href.startsWith("/") ? (
     <Link href={href} aria-label={`${label} home`} className={classes}>
       {wordmark}
